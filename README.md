@@ -41,19 +41,6 @@ SARVAM_API_KEY=mock
 SARVAM_BASE_URL=http://localhost:4020
 ```
 
-## Let it use your computer (optional)
-
-On your own Mac or Linux computer, Unstuck can also open apps, websites and files, search the web, check the weather, add calendar events and set reminders by voice.
-
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/)
-2. Add `COMPUTER_URL=http://127.0.0.1:4321` to `.env.local`
-3. Run `npm run computer` in one terminal and `npm run dev` in another
-4. Say "Remind me in two minutes to call the bank"
-
-The tools come from [Open Ultron](https://github.com/codeWithNitish01/OpenUltron) by Nitish, itself based on OpenJarvis, both under Apache 2.0. It is downloaded separately, at a fixed version, and not copied into this repo. `computer/helper.py` loads its brain without changing its files, runs it on Sarvam-105B, and keeps only 13 of its tools. Its screen control (Pilot) needs Windows or Android, so it is not used.
-
-The helper listens on 127.0.0.1 only and refuses other websites. The public copy of Unstuck cannot reach it.
-
 ## Put it online
 
 Import the repo in Vercel and add `SARVAM_API_KEY`. No database is needed. Visitors share that key up to `HOURLY_LIMIT` requests an hour each, or add their own key in Settings. The limit is counted in server memory, so watch your credits after sharing the link.

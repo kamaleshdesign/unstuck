@@ -28,9 +28,24 @@ struct Design: Codable, Equatable, Sendable {
     var image: String?
   }
   var format: String
-  /// A question, when something the design needs is missing.
-  var ask: String?
+  var background: String?
+  var background2: String?
   var nodes: [Node]
+
+  /// Colours the person names, darkest first.
+  static func colours(in words: String) -> [(name: String, hex: String)] {
+    let known = [("navy", "#14213d"), ("black", "#111111"), ("purple", "#4c1d95"), ("maroon", "#7f1d1d"), ("blue", "#1e3a8a"),
+                 ("green", "#14532d"), ("brown", "#5b3a1e"), ("red", "#b91c1c"), ("pink", "#db2777"), ("teal", "#0f766e"),
+                 ("orange", "#f97316"), ("gold", "#d4a017"), ("yellow", "#facc15"), ("cream", "#fdf6e3"), ("white", "#ffffff")]
+    let said = Set(words.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init))
+    return known.filter { said.contains($0.0) }
+  }
+
+  /// An event with no date or time needs asking about. The model invents them instead of asking.
+  static func needsDetails(_ words: String) -> Bool {
+    words.range(of: #"\b(event|celebration|party|function|festival|workshop|meet ?up|meeting|webinar|concert|wedding|opening|launch|fair|camp|competition|invitation)\b"#,
+                options: [.regularExpression, .caseInsensitive]) != nil && !words.contains(where: \.isNumber)
+  }
 
   static let sizes: [String: (width: Int, height: Int)] = [
     "post": (1080, 1350), "story": (1080, 1920), "a4": (595, 842), "desktop": (1440, 1024), "phone": (393, 852),
@@ -54,10 +69,15 @@ struct Design: Codable, Equatable, Sendable {
     var root = unique.first { $0.type == "frame" && ($0.parent ?? "").isEmpty }
       ?? Node(id: "root", type: "frame", name: "Design", padding: 80, gap: 40)
     root.parent = nil
-    root.x = nil; root.y = nil
+    root.x = nil; root.y = nil; root.radius = nil
+    root.justify = root.justify ?? "space_between"
+    root.align = root.align ?? "center"
+    root.color = Design.hex(background) ?? root.color
+    root.color2 = Design.hex(background2) ?? root.color2
     let frames = Set(unique.filter { $0.type == "frame" }.map(\.id)).union([root.id])
     var rest = unique.filter { $0.id != root.id }.map { n in
       var n = n
+      if let p = n.parent, !frames.contains(p) { n.parent = unique.first { $0.id == p }?.parent }
       if n.parent.map({ !frames.contains($0) || $0 == n.id }) ?? true { n.parent = root.id }
       return n
     }
@@ -70,6 +90,13 @@ struct Design: Codable, Equatable, Sendable {
       rest.removeAll { placed.contains($0.id) }
     }
     ordered = Array(ordered.prefix(60))
+    // Decoration placed off the frame is brought back to where part of it shows.
+    let (wide, tall) = (Double(out.size.width), Double(out.size.height))
+    for i in ordered.indices where ordered[i].x != nil && ordered[i].y != nil {
+      let w = ordered[i].width ?? 200, h = ordered[i].height ?? 200
+      ordered[i].x = min(max(ordered[i].x!, -w * 0.6), wide - w * 0.4)
+      ordered[i].y = min(max(ordered[i].y!, -h * 0.6), tall - h * 0.4)
+    }
 
     func number(_ v: Double?, _ low: Double, _ high: Double) -> Double? { v.map { min(max($0, low), high) } }
     var families: [String] = []
@@ -80,6 +107,8 @@ struct Design: Codable, Equatable, Sendable {
       n.width = number(n.width, 1, 3000).flatMap { $0 > 0 ? $0 : nil }; n.height = number(n.height, 1, 3000)
       n.size = number(n.size, 12, 400)
       if !["rectangle", "ellipse"].contains(n.type) { n.x = nil; n.y = nil }
+      // Frames and text size themselves: fixed sizes from the model clip the words.
+      if n.id != root.id && (n.type == "frame" || n.type == "text") { n.width = nil; n.height = nil }
       if n.type == "text" {
         guard let text = n.text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         n.text = String(text.prefix(300))
@@ -92,6 +121,7 @@ struct Design: Codable, Equatable, Sendable {
 
     let texts = ordered.indices.filter { ordered[$0].type == "text" }
     if texts.isEmpty { problems.append("There is no text.") }
+    if ordered[0].color == nil { problems.append("The first frame has no background color.") }
     for i in texts {
       let text = ordered[i].text!
       if Design.isPlaceholder(text) { problems.append("\"\(text)\" is placeholder text. Leave that node out.") }
@@ -109,10 +139,12 @@ struct Design: Codable, Equatable, Sendable {
       }
     }
 
+    Design.finish(&ordered, size: out.size, accent: Design.accent(in: words, background: ordered[0].color))
+
     // Text must be readable on whatever is behind it.
     var index: [String: Int] = [:]
     for (i, n) in ordered.enumerated() { index[n.id] = i }
-    for i in texts {
+    for i in ordered.indices where ordered[i].type == "text" {
       var behind = ordered[i].parent
       while let id = behind, let p = index[id], ordered[p].color == nil { behind = ordered[p].parent }
       let holder = behind.flatMap { index[$0] }
@@ -130,6 +162,52 @@ struct Design: Codable, Equatable, Sendable {
     }
     out.nodes = ordered
     return (out, problems)
+  }
+
+  /// The finish the model tends to leave out: a display face for the title, readable sizes,
+  /// an accent card for the details and a shape in two corners.
+  private static func finish(_ nodes: inout [Node], size: (width: Int, height: Int), accent: String) {
+    let wide = Double(size.width), tall = Double(size.height), unit = wide / 1080
+    let texts = nodes.indices.filter { nodes[$0].type == "text" }
+    guard let title = texts.max(by: { (nodes[$0].size ?? 32) < (nodes[$1].size ?? 32) }) else { return }
+    for i in texts where i != title {
+      nodes[i].size = max(nodes[i].size ?? 0, (38 * unit).rounded())
+      nodes[i].font = nodes[i].font ?? "Inter"
+      nodes[i].weight = nodes[i].weight ?? "Medium"
+    }
+    nodes[title].size = max(nodes[title].size ?? 0, (160 * unit).rounded())
+    if (nodes[title].font ?? "Inter") == "Inter" { nodes[title].font = "Playfair Display" }
+    nodes[title].weight = "Bold"
+
+    // The last group of details becomes a card in the accent colour.
+    let cards = nodes.indices.dropFirst().filter { i in
+      let inside = nodes.indices.filter { nodes[$0].parent == nodes[i].id }
+      return nodes[i].type == "frame" && !inside.isEmpty && !inside.contains(title) && inside.allSatisfy { nodes[$0].type == "text" }
+    }
+    if let card = cards.last, cards.allSatisfy({ nodes[$0].color == nil }) {
+      nodes[card].color = accent
+      nodes[card].radius = (40 * unit).rounded()
+      nodes[card].padding = max(nodes[card].padding ?? 0, (52 * unit).rounded())
+      nodes[card].gap = nodes[card].gap ?? (16 * unit).rounded()
+      nodes[card].align = "center"
+      nodes[card].shadow = true
+      for i in texts where nodes[i].parent == nodes[card].id { nodes[i].color = nil; nodes[i].weight = "Semi Bold" }
+    }
+
+    // The model's own shapes are replaced: it places them over the words or off the frame.
+    let root = nodes[0].id
+    nodes.removeAll { $0.x != nil && $0.y != nil }
+    func circle(_ id: String, _ d: Double, _ x: Double, _ y: Double) -> Node {
+      Node(id: id, parent: root, type: "ellipse", name: "Decoration", color: accent, width: (d * unit).rounded(), height: (d * unit).rounded(), x: x.rounded(), y: y.rounded())
+    }
+    nodes.insert(circle("corner-top", 460, wide - 250 * unit, -230 * unit), at: 1)
+    nodes.insert(circle("corner-bottom", 360, -200 * unit, tall - 170 * unit), at: 2)
+  }
+
+  /// The second colour the person named, else one that stands out from the background.
+  static func accent(in words: String, background: String?) -> String {
+    let named = colours(in: words).map(\.hex).filter { $0 != background }
+    return named.first ?? (background.map { contrast($0, "#f97316") >= 2 } ?? true ? "#f97316" : "#1e3a8a")
   }
 
   /// The same design without the text that broke a rule.

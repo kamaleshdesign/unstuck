@@ -171,6 +171,24 @@ async function fit(root: any, height: number): Promise<boolean> {
   return false;
 }
 
+// Decoration stays clear of the words: it is pushed out towards its corner, and dropped if it cannot be.
+function clearOfText(root: any) {
+  // Where the letters really are, not the full width of their box.
+  const box = (n: any) => n.absoluteRenderBounds || n.absoluteBoundingBox;
+  const texts = everyNode(root).filter((n: any) => n.type === "TEXT").map(box);
+  const hits = (a: any) => texts.some((b: any) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height);
+  for (const shape of everyNode(root).filter((n: any) => n.layoutPositioning === "ABSOLUTE")) {
+    const right = shape.x + shape.width / 2 > shape.parent.width / 2;
+    const down = shape.y + shape.height / 2 > shape.parent.height / 2;
+    for (let step = 0; step < 12 && hits(box(shape)); step++) {
+      shape.x += (right ? 1 : -1) * shape.width * 0.06;
+      shape.y += (down ? 1 : -1) * shape.height * 0.06;
+      shape.resize(shape.width * 0.94, shape.height * 0.94);
+    }
+    if (hits(box(shape))) shape.remove();
+  }
+}
+
 async function draw(job: any): Promise<any> {
   const styles = await styleIds();
   const page = figma.currentPage;
@@ -200,6 +218,7 @@ async function draw(job: any): Promise<any> {
       made[spec.id] = node;
     }
     const fitted = await fit(root, job.height);
+    clearOfText(root);
     root.setPluginData("unstuck", "1");
     // Only a frame Unstuck made a moment ago is ever replaced.
     const old: any = job.replace ? await figma.getNodeByIdAsync(job.replace) : null;

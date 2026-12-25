@@ -14,7 +14,7 @@ private func node(_ id: String, _ parent: String?, _ type: String, color: String
   ])
   let (fixed, problems) = design.checked(words: "a Pongal poster")
   #expect(problems.isEmpty)
-  let root = fixed.nodes[0], text = fixed.nodes[1]
+  let root = fixed.nodes[0], text = fixed.nodes.first { $0.id == "t" }!
   for background in [root.color, root.color2].compactMap({ $0 }) { #expect(Design.contrast(text.color!, background) >= 4.5) }
 }
 
@@ -31,7 +31,7 @@ private func node(_ id: String, _ parent: String?, _ type: String, color: String
   ])
   let (fixed, _) = design.checked(words: "")
   #expect(fixed.format == "post")
-  #expect(fixed.nodes.map(\.id) == ["root", "card", "lost", "b"])
+  #expect(fixed.nodes.map(\.id).filter { !$0.hasPrefix("corner") } == ["root", "card", "lost", "b"])
   #expect(fixed.nodes.first { $0.id == "lost" }?.parent == "root")
   // The title ends up clearly bigger than the body.
   #expect(fixed.nodes.first { $0.id == "lost" }!.size! >= 72)
@@ -39,7 +39,7 @@ private func node(_ id: String, _ parent: String?, _ type: String, color: String
 
 @Test func refusesInventedFacts() {
   let design = Design(format: "post", nodes: [
-    node("root", nil, "frame"),
+    node("root", nil, "frame", color: "#ffffff"),
     node("a", "root", "text", text: "14 January, 10 AM"),
     node("b", "root", "text", text: "[Venue name]"),
     node("c", "root", "text", text: "Pongal 2027"),
@@ -52,6 +52,16 @@ private func node(_ id: String, _ parent: String?, _ type: String, color: String
   #expect(Design.hex("orange") == nil)
   #expect(Designer.read(problems: "- Title overlaps the circle\nNONE\n2. Low contrast") == ["Title overlaps the circle", "Low contrast"])
   #expect(Designer.read(problems: "NONE") == [])
+}
+
+@Test func asksForAnEventsDetails() {
+  #expect(Design.needsDetails("Design an Instagram poster for our Pongal event, orange and blue."))
+  #expect(!Design.needsDetails("A poster for our event on 14 January"))
+  #expect(!Design.needsDetails("Design a portfolio home page"))
+  #expect(Design.colours(in: "orange and blue.").map(\.name) == ["blue", "orange"])
+  #expect(Design.colours(in: "a reddish bluebird").isEmpty)
+  let schema = String(data: try! JSONSerialization.data(withJSONObject: Designer.designSchema), encoding: .utf8)!
+  #expect(!schema.contains("null"))
 }
 
 @Test func thePluginNeedsThePairingCode() async throws {

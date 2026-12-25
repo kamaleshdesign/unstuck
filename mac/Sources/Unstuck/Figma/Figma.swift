@@ -68,24 +68,33 @@ final class Figma {
     var extra = ""
     if !colours.isEmpty { extra += "\nThe file's own colours, use these first: \(colours.joined(separator: ", "))" }
     if !pictures.isEmpty { extra += "\nPICTURES: \(pictures.keys.sorted().joined(separator: ", "))" }
+    let named = Design.colours(in: words())
+    if let first = named.first {
+      extra += "\nbackground is \(first.hex) (\(first.name)). Use these on shapes, cards and lines: \(named.dropFirst().map { "\($0.hex) (\($0.name))" }.joined(separator: ", "))"
+    }
     if another { extra += "\nThis is another option. Make it clearly different in layout and type from a first try." }
 
-    progress("Designing")
     var answered = ""
-    var made = try await Designer.design("\(words())\(extra)", key: key)
-    if let question = made.ask?.trimmingCharacters(in: .whitespacesAndNewlines), !question.isEmpty, !another {
-      answered = try await ask(question)
+    if !another && Design.needsDetails(words()) {
+      answered = try await ask("What date, time and venue should it show? Say no if it has none.")
       try Task.checkCancellation()
-      progress("Designing")
-      made = try await Designer.design("\(words())\(extra)\nYou asked: \(question)\nThey answered: \(answered)\nDo not ask anything else. Leave out whatever is still missing.", key: key)
+      if Safety.isNo(answered) { answered = "" }
     }
     let said = "\(words())\n\(answered)"
+    progress("Designing")
+    let made = try await Designer.design("\(said)\(extra)", key: key)
 
-    var (design, problems) = made.checked(words: said)
+    /// The colour the person named stays the background, whatever the model wrote.
+    func held(_ d: Design) -> Design {
+      var d = d
+      if let first = named.first { d.background = first.hex; d.background2 = nil }
+      return d
+    }
+    var (design, problems) = held(made).checked(words: said)
     if !problems.isEmpty {
       log.notice("design sent back, \(problems.count) problems")
-      let second = try await Designer.design("\(said)\(extra)\nDo not ask anything. Fix these in your design:\n\(problems.joined(separator: "\n"))", key: key)
-      (design, problems) = second.checked(words: said)
+      let second = try await Designer.design("\(said)\(extra)\nFix these in your design:\n\(problems.joined(separator: "\n"))", key: key)
+      (design, problems) = held(second).checked(words: said)
     }
     design = design.withoutBadText(words: said)
     guard design.nodes.contains(where: { $0.type == "text" }) else { throw Sarvam.Failure("I could not make a design with real text. Tell me what it should say.") }
@@ -101,8 +110,8 @@ final class Figma {
         log.notice("design check found \(faults.count) faults")
         progress("Fixing \(faults.count == 1 ? "one thing" : "\(faults.count) things")")
         let tree = String(data: try JSONEncoder().encode(design), encoding: .utf8) ?? ""
-        let fixed = try await Designer.design("\(said)\(extra)\nDo not ask anything. Your design was:\n\(tree)\nWhen drawn it had these faults. Return the whole corrected design:\n\(faults.joined(separator: "\n"))", key: key)
-        let (better, left) = fixed.checked(words: said)
+        let fixed = try await Designer.design("\(said)\(extra)\nYour design was:\n\(tree)\nWhen drawn it had these faults. Return the whole corrected design:\n\(faults.joined(separator: "\n"))", key: key)
+        let (better, left) = held(fixed).checked(words: said)
         if left.isEmpty { drawn = try await draw(better, pictures: pictures, replace: drawn.id) }
       }
     } catch is CancellationError {

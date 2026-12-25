@@ -2,13 +2,23 @@
 
 Say "Hey Unstuck" and the task you keep avoiding, or hold ⌃⌥Space and let go when done. Unstuck splits it into a few tiny steps and does them with you.
 
-Today it opens apps and edits video in DaVinci Resolve: cut the silences and "um"s, add captions, make it vertical, import and export. Every edit is a new timeline, so yours is never changed. Design in Figma is next.
+Today it opens apps and edits video in DaVinci Resolve: cut the silences and "um"s, add captions, make it vertical, import and export. Every edit is a new timeline, so yours is never changed.
+
+It also designs in Figma: real layers with auto layout that you can keep editing.
 
 ## Video editing
 
 You need DaVinci Resolve Studio 21.1. Set Preferences, System, General, "External scripting using" to Local, then open a project.
 
 Try: "Cut the silences from this clip, add captions and make it vertical."
+
+## Design in Figma
+
+You need the Figma desktop app. Once, choose Plugins, Development, Import plugin from manifest and pick the file that Unstuck's Settings shows. Then run Unstuck from that menu and type the pairing code from Settings. Keep the plugin open while you design.
+
+Try: "Design an Instagram poster for our Pongal event, orange and blue."
+
+After changing `figma-plugin/code.ts`, `scripts/build.sh` makes `code.js` again with Node 22.13 or later.
 
 ## Build it
 

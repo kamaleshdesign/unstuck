@@ -1,6 +1,6 @@
 # Pending
 
-Saved on 26 Dec, after milestone 2.
+Saved on 26 Dec, during milestone 3.
 
 ## Works
 - Signed app in /Applications, menu bar icon, floating bar
@@ -24,5 +24,10 @@ Saved on 26 Dec, after milestone 2.
 - Short clicked-microphone tries came back with no words. Very quiet speech is understood in a test, so the likely cause was a second click before talking. A second click with no words yet now keeps listening. Confirmed by voice on 26 Dec.
 - No remote yet. Before the first push, decide which email the public commits show.
 
-## Next
-Milestone 3: the Figma server and plugin. Needs a Figma file named "Unstuck Test".
+## Milestone 3, to test with the user
+- Import the plugin in Figma desktop, type the pairing code, check it shows Connected
+- "Design an Instagram poster for our Pongal event, orange and blue" from start to finish, including the question about date and venue
+- "Make the title bigger", "try it in green", "give me two more options"
+- The gemma4 picture check has not been run against the real service
+- Changes to an existing design are not contrast checked
+- Starting the plugin from Figma's menu through Accessibility is not built

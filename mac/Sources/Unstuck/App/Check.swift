@@ -103,7 +103,7 @@ enum Check {
   static func design(_ words: String) async -> Bool {
     guard let key = Keychain.readKey() else { print("No key is saved."); return false }
     do {
-      let made = try await Designer.design(words + "\nDo not ask anything. Leave out whatever is missing.", key: key)
+      let made = try await Designer.design(words, key: key)
       let (design, problems) = made.checked(words: words)
       problems.forEach { print("Problem: \($0)") }
       print(String(data: try JSONEncoder().encode(design.withoutBadText(words: words)), encoding: .utf8)!)

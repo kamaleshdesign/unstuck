@@ -3,6 +3,7 @@
 import { createServer } from "node:http";
 const SAID = process.env.SAID || "Reply to this message. The poster will be ready by 6 today.";
 
+const number = (rows) => Object.assign({}, ...rows.map((r, i) => Object.fromEntries(Object.entries(r).map(([k, v]) => [`${k}_${i + 1}`, v]))));
 function result(kind, p) {
   const goal = p.match(/^TASK: (.*)$/m)[1], day = p.match(/^NOW: .*?(\d{4}-\d\d-\d\d)/m)[1];
   if (kind === "pick") {
@@ -11,12 +12,12 @@ function result(kind, p) {
   }
   if (kind === "plan") return {
     question: "", task: "Update my portfolio", finish_by: "20:00", summary: "Your evening is planned. It starts at 6 with a 5 minute step.",
-    steps: [["Open the portfolio file", "18:00", 5], ["Pick three projects to show", "18:05", 20], ["Write one line for each", "18:25", 30], ["Replace the old images", "18:55", 45]].map(([step, start, minutes]) => ({ step, day, start, minutes })),
+    start: "18:00", ...number([["Open the portfolio file", "18:00", 5], ["Pick three projects to show", "18:05", 20], ["Write one line for each", "18:25", 30], ["Replace the old images", "18:55", 45]].map(([step, , minutes]) => ({ step, day, minutes }))),
   };
   if (kind === "compare") return {
-    question: "", names: ["Kite 14", "Anvil 15", "Reed 13"], best: "Reed 13", summary: "Reed 13 suits daily carrying best. The full table is on the desk.",
+    question: "", name_1: "Kite 14", name_2: "Anvil 15", name_3: "Reed 13", best: "Reed 13", summary: "Reed 13 suits daily carrying best. The full table is on the desk.",
     why: "It is the lightest and its battery lasts longest, which matters most if you carry it every day.",
-    rows: [["Price", "₹58,990", "₹84,500", "₹71,250"], ["Weight", "1.3 kg", "2.2 kg", "1.1 kg"], ["Battery", "11 hours", "6 hours", "14 hours"], ["Memory", "16 GB", "16 GB", "32 GB"], ["Storage", "512 GB", "1 TB", "512 GB"]].map(([label, ...values]) => ({ label, values })),
+    ...number([["Price", "₹58,990", "₹84,500", "₹71,250"], ["Weight", "1.3 kg", "2.2 kg", "1.1 kg"], ["Battery", "11 hours", "6 hours", "14 hours"], ["Memory", "16 GB", "16 GB", "32 GB"], ["Storage", "512 GB", "1 TB", "512 GB"]].map((r) => ({ fact: r.join(" | ") }))),
   };
   return { question: "", subject: "Pongal poster", reply: "Hi Meena,\n\nThe Pongal poster will be ready by 6 today.\n\nThanks for your patience.\n[Your name]", summary: "Your reply to Meena is ready on the desk." };
 }

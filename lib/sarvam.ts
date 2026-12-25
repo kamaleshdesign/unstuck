@@ -63,7 +63,7 @@ export async function decide<T>(key: string, ask: { name: string; system: string
       const answer = usable(JSON.parse(out.choices?.[0]?.message?.content ?? ""));
       if (answer) return answer;
     } catch { /* cut-off answer: try again */ }
-    console.warn("Sarvam answer not usable:", ask.name, out.choices?.[0]?.finish_reason); // Never the person's text.
+    console.warn("Sarvam answer not usable:", ask.name, out.choices?.[0]?.finish_reason, out.usage?.completion_tokens); // Never the person's text.
   }
   throw new SarvamError(502, "I could not work out the next step. Try saying the task another way.");
 }

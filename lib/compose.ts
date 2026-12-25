@@ -21,33 +21,33 @@ export function reply(a: any, got = ""): Out | null {
 /** Steps run one after another, the first is tiny, and they fit before the end time. */
 export function plan(a: any, now: string): Out | null {
   const [, today, clock] = /(\d{4}-\d\d-\d\d) (\d\d:\d\d)/.exec(now) ?? [];
-  if (!today || !Array.isArray(a.steps)) return null;
+  if (!today) return null;
   const nowMin = toMin(clock)!, soon = Math.min(Math.ceil((nowMin + 1) / 15) * 15, 1435);
-  const steps = a.steps.slice(0, 5).map((s: any) => ({
-    step: clean(s?.step, 90), day: /^\d{4}-\d\d-\d\d$/.test(s?.day) && s.day >= today ? s.day : today,
-    start: toMin(clean(s?.start, 5)), minutes: Math.min(Math.max(Math.round(Number(s?.minutes)) || 15, 1), 240),
-  })).filter((s: any) => s.step);
+  const given = toMin(clean(a.start, 5));
+  const steps = [1, 2, 3, 4, 5].map((i) => ({
+    step: clean(a[`step_${i}`], 90), day: /^\d{4}-\d\d-\d\d$/.test(a[`day_${i}`]) && a[`day_${i}`] >= today ? a[`day_${i}`] as string : today,
+    start: 0, minutes: Math.min(Math.max(Math.round(Number(a[`minutes_${i}`])) || 15, 1), 240),
+  })).filter((s) => s.step);
   if (steps.length < 2) return null;
   steps[0].minutes = Math.min(steps[0].minutes, 5);
 
-  const end = toMin(clean(a.finish_by, 5)), first = steps[0].start ?? soon;
-  const oneDay = steps.every((s: any) => s.day === steps[0].day);
+  const end = toMin(clean(a.finish_by, 5)), first = given ?? soon;
+  const oneDay = steps.every((s) => s.day === steps[0].day);
   if (oneDay && end && end > first + 5) {
     // Too long for the time they have: shorten the later steps evenly, in fives.
-    const rest = steps.slice(1), room = end - first - steps[0].minutes, sum = rest.reduce((n: number, s: any) => n + s.minutes, 0);
+    const rest = steps.slice(1), room = end - first - steps[0].minutes, sum = rest.reduce((n, s) => n + s.minutes, 0);
     if (sum > room) for (const s of rest) s.minutes = Math.max(5, Math.floor((s.minutes * room) / sum / 5) * 5);
   }
   let day = "", free = 0;
   for (const s of steps) {
     if (s.day < day) s.day = day;
-    if (s.day !== day) { day = s.day; free = s.start ?? (day === today ? soon : 540); }
-    // With a set end time the steps run back to back, so shortening one leaves no gap.
-    s.start = oneDay && end ? free : Math.max(s.start ?? free, free);
+    if (s.day !== day) { day = s.day; free = given ?? (day === today ? soon : 540); }
+    s.start = free;
     free = s.start + s.minutes;
   }
-  const kept = steps.filter((s: any) => s.start + s.minutes <= (oneDay && end && end > first ? end : 1440));
+  const kept = steps.filter((s) => s.start + s.minutes <= (oneDay && end && end > first ? end : 1440));
   if (kept.length < 2) return null;
-  return [{ label: "What has to get done", text: clean(a.task, 90) }, ...Array.from({ length: 5 }, (_, i) => kept[i]).flatMap((s: any, i) => [
+  return [{ label: "What has to get done", text: clean(a.task, 90) }, ...Array.from({ length: 5 }, (_, i) => kept[i]).flatMap((s, i) => [
     { label: `Start ${i + 1}`, text: s ? toTime(s.start) : "" }, { label: `Step ${i + 1}`, text: s?.step ?? "" },
     { label: `Day ${i + 1}`, text: s?.day ?? "" }, { label: `Minutes ${i + 1}`, text: s ? String(s.minutes) : "" },
   ])];
@@ -55,13 +55,13 @@ export function plan(a: any, now: string): Out | null {
 
 /** Every number in the table must appear in what the person gave. Otherwise the cell says "Not given". */
 export function compare(a: any, source: string): Out | null {
-  const names: string[] = (Array.isArray(a.names) ? a.names : []).slice(0, 3).map((n: unknown) => clean(n, 40));
-  if (names.length < 2 || names.some((n) => !n) || !Array.isArray(a.rows)) return null;
+  const names: string[] = [a.name_1, a.name_2, a.name_3].map((n) => clean(n, 40)).filter(Boolean);
+  if (names.length < 2) return null;
   const numbers = (t: string) => t.replace(/(\d),(?=\d)/g, "$1").match(/\d+(\.\d+)?/g) ?? [];
   const known = new Set(numbers(source));
   const honest = (t: string) => numbers(t).every((n) => known.has(n));
-  const rows = a.rows.slice(0, 6).map((r: any) => [clean(r?.label, 40), ...names.map((_, i) => { const v = clean(r?.values?.[i], 80); return v && honest(v) ? v : "Not given"; })])
-    .filter((r: string[]) => r[0] && r.slice(1).some((v) => v !== "Not given"));
+  const rows = [1, 2, 3, 4, 5, 6].map((i) => clean(a[`fact_${i}`], 300).split("|").map((c) => c.trim())).map((r) => [r[0].slice(0, 40), ...names.map((_, i) => { const v = (r[i + 1] ?? "").slice(0, 80); return v && honest(v) ? v : "Not given"; })])
+    .filter((r) => r[0] && r.slice(1).some((v) => v !== "Not given"));
   const said = clean(a.best, 40).toLowerCase(), best = names.find((n) => n.toLowerCase() === said) ?? names.find((n) => said && (said.includes(n.toLowerCase()) || n.toLowerCase().includes(said)));
   const why = clean(a.why, 400);
   if (rows.length < 2 || !best || !why || !honest(why)) return null;

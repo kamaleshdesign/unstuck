@@ -11,3 +11,6 @@ next-env.d.ts
 # Mac app
 mac/.build
 mac/dist
+
+# Stray build output
+.build

@@ -38,8 +38,8 @@ import Testing
 
 @Test func opensOnlyAppsThatExist() {
   let apps = ["Figma", "Notes"]
-  let move = Brain.read(#"{"open":["figma","Terminal; rm -rf","Figma"],"reply":"Opening Figma."}"#, apps: apps)
-  #expect(move == Brain.Move(open: ["Figma"], reply: "Opening Figma."))
+  let json = #"{"open":[{"app":"figma","new_file":true},{"app":"Terminal; rm -rf","new_file":true},{"app":"Figma","new_file":false}],"reply":"Opening Figma."}"#
+  #expect(Brain.read(json, apps: apps) == Brain.Move(open: [.init(app: "Figma", newFile: true)], reply: "Opening Figma."))
   #expect(Brain.read("cut off", apps: apps) == nil)
 }
 
@@ -56,6 +56,16 @@ import Testing
   #expect(Shortcut.name(122, "\u{F704}") == "F1")
   #expect(Shortcut.name(0, "a") == "A")
   #expect(Shortcut.name(105, "") == "Key 105")
+}
+
+@Test func pressesOnlyANewItem() {
+  let textEdit: [Menus.Item] = [.init(title: "New", key: "N"), .init(title: "Open…", key: "O")]
+  #expect(Menus.pick(textEdit) == 0)
+  let browser: [Menus.Item] = [.init(title: "New Tab", key: "T"), .init(title: "New Window", key: "N")]
+  #expect(Menus.pick(browser) == 1)
+  let none: [Menus.Item] = [.init(title: "Delete", key: "N"), .init(title: "New", enabled: false), .init(title: "New From", hasSubmenu: true)]
+  #expect(Menus.pick(none) == nil)
+  #expect(!Menus.canMakeNew(in: "DaVinci Resolve"))
 }
 
 @Test func hearsStop() {

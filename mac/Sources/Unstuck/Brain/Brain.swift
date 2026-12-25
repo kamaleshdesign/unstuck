@@ -1,8 +1,9 @@
 import Foundation
 
-/// Asks Sarvam-105B what the person wants. For now it can only choose apps to open.
+/// Asks Sarvam-105B what the person wants. It can choose apps to open, and ask for a new file in them.
 enum Brain {
-  struct Move: Equatable, Sendable { var open: [String]; var reply: String }
+  struct Open: Equatable, Sendable { var app: String; var newFile: Bool }
+  struct Move: Equatable, Sendable { var open: [Open]; var reply: String }
 
   static func system(apps: [String]) -> String {
     """
@@ -10,8 +11,15 @@ enum Brain {
     The words come from speech recognition and are often misheard, so match by sound: \
     "pigma" is Figma, "dev and series all" or "the vinci" is DaVinci Resolve.
 
-    open: the apps they asked for, each spelled exactly as in the list, in the order said. Empty if none fit.
-    reply: one short plain English sentence to say aloud. If you open nothing, say you can only open apps for now.
+    open: the apps the task needs, in the order said. Empty if none fit.
+      app: spelled exactly as in the list.
+      new_file: true only if they asked for a new file, note, document or window in that app.
+    reply: one short plain English sentence to say aloud.
+
+    You can only open apps and make one new, empty file in them. You cannot name it, type in it, save it or \
+    do anything else. If they asked for more, such as a name or some text, the reply must say which part \\
+    you cannot do yet.
+    Example: "open TextEdit, make a file called budget" gets the reply "Opening a new file, but I cannot name it yet."
 
     APPS:
     \(apps.sorted().joined(separator: "\n"))
@@ -20,7 +28,15 @@ enum Brain {
 
   private static var schema: [String: Any] { [
     "type": "object",
-    "properties": ["open": ["type": "array", "items": ["type": "string"]], "reply": ["type": "string"]],
+    "properties": [
+      "open": ["type": "array", "items": [
+        "type": "object",
+        "properties": ["app": ["type": "string"], "new_file": ["type": "boolean"]],
+        "required": ["app", "new_file"],
+        "additionalProperties": false,
+      ] as [String: Any]] as [String: Any],
+      "reply": ["type": "string"],
+    ],
     "required": ["open", "reply"],
     "additionalProperties": false,
   ] }
@@ -28,10 +44,13 @@ enum Brain {
   /// Only names that are really on the list survive: the model cannot open anything else.
   static func read(_ content: String, apps: [String]) -> Move? {
     guard let o = try? JSONSerialization.jsonObject(with: Data(content.utf8)) as? [String: Any],
-          let open = o["open"] as? [String], let reply = o["reply"] as? String else { return nil }
-    var chosen: [String] = []
-    for name in open.prefix(4) {
-      if let real = apps.first(where: { $0.lowercased() == name.lowercased() }), !chosen.contains(real) { chosen.append(real) }
+          let open = o["open"] as? [[String: Any]], let reply = o["reply"] as? String else { return nil }
+    var chosen: [Open] = []
+    for entry in open.prefix(4) {
+      guard let name = entry["app"] as? String, let newFile = entry["new_file"] as? Bool,
+            let real = apps.first(where: { $0.lowercased() == name.lowercased() }),
+            !chosen.contains(where: { $0.app == real }) else { continue }
+      chosen.append(Open(app: real, newFile: newFile))
     }
     return Move(open: chosen, reply: reply)
   }

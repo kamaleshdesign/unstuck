@@ -15,7 +15,7 @@ enum Check {
       let apps = Apps.installed()
       let start = Date()
       let move = try await Brain.decide(text, apps: Array(apps.keys), key: key)
-      print("Open: \(move.open)")
+      print("Open: \(move.open.map { $0.newFile ? "\($0.app) with a new file" : $0.app })")
       print("Reply: \(move.reply)")
       print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
       return true

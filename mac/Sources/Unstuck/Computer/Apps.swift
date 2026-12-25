@@ -31,9 +31,9 @@ enum Apps {
     return found
   }
 
-  @MainActor static func open(_ url: URL) async -> Bool {
+  @MainActor static func open(_ url: URL) async -> NSRunningApplication? {
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.activates = true
-    return (try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)) != nil
+    return try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
   }
 }

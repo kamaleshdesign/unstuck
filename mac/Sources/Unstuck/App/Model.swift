@@ -271,7 +271,7 @@ final class Model {
 
   // MARK: Answering
 
-  /// For now Unstuck can do one thing with what it heard: open apps.
+  /// For now Unstuck can open apps and make a new file in them.
   private func answer(_ text: String) async throws {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty {
@@ -285,19 +285,39 @@ final class Model {
     try Task.checkCancellation()
     log.notice("opening \(move.open.count) apps")
 
-    var failed: [String] = []
-    if !move.open.isEmpty { loops = move.open.indices.map { Loop(id: turn * 10 + $0, done: false) } }
-    for (i, name) in move.open.enumerated() {
-      set(.thinking, "Opening \(name)")
-      if await !Apps.open(apps[name]!) { failed.append(name) }
+    // One knot per thing to do: opening each app, and each new file.
+    let count = move.open.count + move.open.filter(\.newFile).count
+    if count > 0 { loops = (0..<count).map { Loop(id: turn * 10 + $0, done: false) } }
+    var knot = 0
+    var problems: [String] = []
+    for step in move.open {
+      set(.thinking, "Opening \(step.app)")
+      let running = await Apps.open(apps[step.app]!)
       try Task.checkCancellation()
-      if !failed.contains(name) { loops[i].done = true }
+      if running == nil { problems.append("I could not open \(step.app).") } else { loops[knot].done = true }
+      knot += 1
+      guard step.newFile else { continue }
+      defer { knot += 1 }
+      guard let running else { continue }
+      if !Menus.canMakeNew(in: step.app) {
+        problems.append("I cannot make a new file in \(step.app) yet.")
+      } else if !Menus.allowed() {
+        problems.append("Turn on Unstuck under Accessibility in Privacy and Security, then ask again.")
+      } else {
+        set(.thinking, "Making a new file in \(step.app)")
+        if let pressed = try await Menus.makeNew(in: running) {
+          log.notice("pressed \(pressed, privacy: .public)")
+          loops[knot].done = true
+        } else {
+          problems.append("I could not make a new file in \(step.app).")
+        }
+      }
     }
 
-    let reply = failed.isEmpty ? move.reply : "I could not open \(failed.joined(separator: " or "))."
+    let reply = problems.first ?? move.reply
     set(.speaking, reply)
     try await bulbul.speak(reply, key: key)
-    if failed.isEmpty { loops = loops.map { Loop(id: $0.id, done: true) } }
+    if problems.isEmpty { loops = loops.map { Loop(id: $0.id, done: true) } }
     set(.idle, reply)
     hideSoon()
   }

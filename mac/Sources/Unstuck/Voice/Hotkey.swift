@@ -22,6 +22,8 @@ struct Shortcut: Codable, Equatable {
     return typed.isEmpty ? "Key \(keyCode)" : typed.uppercased()
   }
 
+  static let confirm = Shortcut(keyCode: UInt32(kVK_Return), modifiers: 0, key: "Return")
+
   var label: String {
     var s = ""
     if modifiers & UInt32(controlKey) != 0 { s += "⌃" }
@@ -35,7 +37,7 @@ struct Shortcut: Codable, Equatable {
 /// Global hotkeys through Carbon. Reports press and release and needs no permission.
 @MainActor
 final class Hotkeys {
-  enum ID: UInt32 { case talk = 1, escape = 2 }
+  enum ID: UInt32 { case talk = 1, escape = 2, confirm = 3 }
 
   var onPress: (ID) -> Void = { _ in }
   var onRelease: (ID) -> Void = { _ in }

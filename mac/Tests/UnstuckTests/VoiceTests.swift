@@ -36,13 +36,6 @@ import Testing
   #expect(body["language_code"] as? String == "en-IN")
 }
 
-@Test func opensOnlyAppsThatExist() {
-  let apps = ["Figma", "Notes"]
-  let json = #"{"open":[{"app":"figma","new_file":true},{"app":"Terminal; rm -rf","new_file":true},{"app":"Figma","new_file":false}],"reply":"Opening Figma."}"#
-  #expect(Brain.read(json, apps: apps) == Brain.Move(open: [.init(app: "Figma", newFile: true)], reply: "Opening Figma."))
-  #expect(Brain.read("cut off", apps: apps) == nil)
-}
-
 @Test func neverOffersPasswordOrPaymentApps() {
   #expect(!Apps.allowed("Passwords"))
   #expect(!Apps.allowed("Keychain Access"))

@@ -239,4 +239,6 @@ Milestone 1 works on the user's Mac (25 Dec): signing, hold-to-talk, live words 
 - Each new build makes macOS ask once for the Keychain key. The user must choose Always Allow. Never read the key on the main thread.
 - `Unstuck --check file.wav` and `Unstuck --ask "text"` test Sarvam with the saved key, without the microphone.
 
-The website was tested only with the scripted stand-in, not with real Sarvam replies. The Resolve and Figma plans come from their current docs and have not been run. Prove the riskiest call of each milestone first with a tiny script, then build around it. Delete lines here as they are proven.
+Milestone 2 runs on the test project (26 Dec): transcribe, cut, captions, vertical, import and export through `resolve/bridge.py`. `Unstuck --task "..."` runs a whole sentence without the microphone, only in "Unstuck Test". Resolve 21.1 quirks found: set a timeline frame rate as a whole number ("29" gives 29.97, "23" gives 23.976; "24.0" and "29.97" are refused), captions fail while the Deliver page is open, and a vertical timeline needs `timelineInputResMismatchBehavior` = `scaleToCrop` and about 18 caption characters per line.
+
+The website was tested only with the scripted stand-in, not with real Sarvam replies. The Figma plan comes from current docs and has not been run. Prove the riskiest call of each milestone first with a tiny script, then build around it. Delete lines here as they are proven.

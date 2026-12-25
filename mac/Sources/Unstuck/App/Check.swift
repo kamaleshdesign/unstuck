@@ -8,7 +8,7 @@ let log = Logger(subsystem: "com.kamalesh.unstuck", category: "voice")
 /// `Unstuck --check speech.wav` sends a recording through Saaras and Bulbul with the saved key
 /// and prints what happened. It needs no microphone and never prints the key.
 ///
-/// `Unstuck --ask "open Figma"` prints what the brain would open, without opening it.
+/// `Unstuck --ask "open Figma"` prints the first move the brain would make, without doing it.
 ///
 /// `Unstuck --wake speech.wav` prints what the on-device recognizer hears in it.
 /// Start it with `open`, so macOS asks Unstuck itself for permission.
@@ -39,17 +39,64 @@ enum Check {
   static func ask(_ text: String) async -> Bool {
     guard let key = Keychain.readKey() else { print("No key is saved."); return false }
     do {
+      // The real state of Resolve, but nothing is run: only the first move is printed.
+      let video = Video()
+      let resolve = await video.world(importable: Video.files(for: text))
       let apps = Apps.installed()
+      let tools = [AppTools.open(apps) { _ in }] + resolve.tools
+      print("Tools: \(tools.map(\.name).joined(separator: ", "))")
+      print(resolve.state)
       let start = Date()
-      let move = try await Brain.decide(text, apps: Array(apps.keys), key: key)
-      print("Open: \(move.open.map { $0.newFile ? "\($0.app) with a new file" : $0.app })")
-      print("Reply: \(move.reply)")
+      let move = try await Brain.decide(goal: text, log: [], state: resolve.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"), tools: tools, key: key)
+      print("Steps: \(move.steps.map(\.title))")
+      print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "") \($0.flag.map(String.init) ?? "")" })")
       print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
       return true
     } catch {
       print("Failed: \(error.localizedDescription)")
       return false
     }
+  }
+
+  /// Runs a whole task without the microphone, answering no to every question.
+  /// For testing, so it only works while the test project is open.
+  static func task(_ goal: String) async -> Bool {
+    guard let key = Keychain.readKey() else { print("No key is saved."); return false }
+    let video = Video()
+    let first = await video.world(importable: [:])
+    guard first.state.contains("project: Unstuck Test.") else { print("Open the Unstuck Test project first."); return false }
+    video.announce = { print("Says: \($0)") }
+    video.progress = { print("... \($0)") }
+    let files = Video.files(for: goal), apps = Apps.installed()
+    let console = Console()
+    let agent = Agent(
+      ui: console,
+      world: {
+        let resolve = await video.world(importable: files)
+        return ([AppTools.open(apps) { _ in }] + resolve.tools, resolve.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
+      },
+      decide: { goal, done, state, tools in
+        if let last = done.last { print("So far: \(last)") }
+        let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, key: key)
+        print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "") \($0.flag.map(String.init) ?? "")" })")
+        return move
+      })
+    let start = Date()
+    defer { video.stop() }
+    do {
+      print("Done: \(try await agent.run(goal))")
+      print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
+  @MainActor private final class Console: AgentUI {
+    func steps(_ steps: [Step]) { print("Steps: \(steps.map { ($0.done ? "[x] " : "[ ] ") + $0.title })") }
+    func status(_ text: String) {}
+    func ask(_ question: String) async throws -> String { print("Asks: \(question) -> no"); return "no" }
   }
 
   static func run(_ path: String) async -> Bool {

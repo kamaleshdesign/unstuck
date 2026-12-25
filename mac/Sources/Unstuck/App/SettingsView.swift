@@ -60,6 +60,10 @@ struct SettingsView: View {
              : "Hold to talk, release to send. A quick tap lets you type. Press Esc twice to stop.")
       }
 
+      section("DaVinci Resolve") {
+        note("For video editing you need DaVinci Resolve Studio. In Resolve, open Preferences, System, General, set \"External scripting using\" to Local, then open a project.")
+      }
+
       section("Start up") {
         Toggle("Open Unstuck when you log in", isOn: Binding(get: { atLogin }, set: { on in setAtLogin(on) }))
         if !loginNote.isEmpty { note(loginNote) }

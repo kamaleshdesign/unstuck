@@ -24,10 +24,10 @@ private final class Feed: @unchecked Sendable {
   }
 
   /// Hands over what was just said, then everything that follows.
-  func forward(to new: @escaping @Sendable (Data, Float) -> Void) {
+  func forward(to new: @escaping @Sendable (Data, Float) -> Void, replay: Bool) {
     lock.withLock {
       request = nil
-      for (pcm, level) in recent { new(pcm, level) }
+      if replay { for (pcm, level) in recent { new(pcm, level) } }
       recent = []
       sink = new
     }
@@ -75,9 +75,10 @@ final class Ear {
   }
 
   /// The words after the phrase go to the sink instead of the recognizer, until wait is called again.
-  func forward(to sink: @escaping @Sendable (Data, Float) -> Void) {
+  func forward(to sink: @escaping @Sendable (Data, Float) -> Void, replay: Bool) {
+    wait() // The microphone must be open.
     drop()
-    feed.forward(to: sink)
+    feed.forward(to: sink, replay: replay)
   }
 
   func close() {

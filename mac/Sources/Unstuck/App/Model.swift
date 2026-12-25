@@ -6,7 +6,7 @@ import SwiftUI
 
 /// What Unstuck is doing right now, and the one place that changes it.
 @MainActor @Observable
-final class Model {
+final class Model: AgentUI {
   enum Phase: Equatable { case idle, listening, thinking, speaking, typing }
 
   private(set) var phase = Phase.idle
@@ -14,6 +14,9 @@ final class Model {
   private(set) var isProblem = false
   private(set) var level = 0.0
   private(set) var loops = [Loop(id: 0, done: false)]
+  private(set) var steps: [Step] = []
+  /// A yes or no, or a question, waiting for the person.
+  private(set) var question: String?
   var typed = ""
   var barVisible = false
   private(set) var shortcut = Model.savedShortcut()
@@ -39,6 +42,11 @@ final class Model {
   @ObservationIgnored private let ear = Ear()
   /// The present listening was started by voice.
   @ObservationIgnored private var woken = false
+  @ObservationIgnored private let video = Video()
+  @ObservationIgnored private var answering: (id: UUID, waiting: CheckedContinuation<String, Error>)?
+  @ObservationIgnored private var answerTask: Task<Void, Never>?
+  @ObservationIgnored private var turnOfTask = 0
+  private enum Source { case keys, wake, answer }
 
   @ObservationIgnored let hotkeys = Hotkeys()
   @ObservationIgnored private let microphone = Microphone()
@@ -65,6 +73,7 @@ final class Model {
         press()
         watchKeys()
       case .escape: escape()
+      case .confirm: reply("yes")
       }
     }
     hotkeys.onRelease = { [unowned self] id in
@@ -161,10 +170,11 @@ final class Model {
 
   private func wake() {
     log.notice("heard Hey Unstuck")
-    halt()
+    // While a question waits, the phrase answers it and the task carries on.
+    if answering != nil { answerTask?.cancel(); bulbul.stop() } else { halt() }
     guard key != nil else { return showProblem("Add your Sarvam key in Settings first.") }
     NSSound(named: "Tink")?.play()
-    startListening(byVoice: true)
+    startListening(.wake)
     sendOnPause()
   }
 
@@ -173,7 +183,8 @@ final class Model {
   /// The talk keys went down, or the microphone button was used.
   func press() {
     guard phase != .listening else { return }
-    halt() // Silences speech at once.
+    // Silences speech at once. A waiting question keeps its task.
+    if answering != nil { answerTask?.cancel(); bulbul.stop() } else { halt() }
     pressedAt = .now
     guard key != nil else {
       if loadingKey { return showProblem("macOS is asking about your key. Type your Mac password there and choose Always Allow.") }
@@ -190,11 +201,12 @@ final class Model {
       return showSettings()
     }
 
-    startListening(byVoice: false)
+    startListening(.keys)
   }
 
-  private func startListening(byVoice: Bool) {
+  private func startListening(_ source: Source) {
     guard let key else { return }
+    let byVoice = source == .wake || (source == .answer && handsFree)
     woken = byVoice
     turn += 1
     let mine = turn
@@ -202,13 +214,17 @@ final class Model {
     chunks = 0
     peak = 0
     wordsAt = nil
-    loops = [Loop(id: mine, done: false)]
+    if answering == nil {
+      turnOfTask = mine
+      steps = []
+      loops = [Loop(id: mine, done: false)]
+    }
     showBar(false)
 
     let hearing = Saaras(key: key) { [weak self] words in
       guard let self, self.turn == mine else { return }
       // After waking, the first scraps may be the phrase itself: wait for what follows it.
-      let words = self.woken ? WakePhrase.after(words) ?? (words.split(separator: " ").count > 3 ? words : "") : words
+      let words = source == .wake ? WakePhrase.after(words) ?? (words.split(separator: " ").count > 3 ? words : "") : words
       guard !words.isEmpty else { return }
       if words != self.line { self.wordsAt = .now }
       self.line = words
@@ -224,7 +240,8 @@ final class Model {
         }
       }
     // After waking, the microphone is already open and holds the start of the sentence.
-    if byVoice { return ear.forward(to: onAudio) }
+    // An answer starts fresh, so the question Unstuck just spoke is not heard as part of it.
+    if byVoice { return ear.forward(to: onAudio, replay: source == .wake) }
     microphone.start(
       onAudio: onAudio,
       onFailure: { [weak self] in
@@ -247,7 +264,7 @@ final class Model {
     let words = line.hasPrefix("Listening.") ? "" : line
     set(.thinking, words.isEmpty ? "Working out what you said" : words)
     level = 0
-    work = Task {
+    let listened = Task {
       do {
         try await Task.sleep(for: .milliseconds(150)) // Keep the end of the last word.
         await microphone.stop()
@@ -258,12 +275,20 @@ final class Model {
         arm()
         log.notice("heard \(final.count) characters")
         try Task.checkCancellation()
+        if answering != nil {
+          if final.isEmpty { return waitForAnswer() }
+          if Model.isStop(final) { return stopAll() }
+          return reply(final)
+        }
         try await answer(final)
       } catch {
         hearing.cancel()
+        // A missed answer must not end the task.
+        if answering != nil && !Task.isCancelled { return waitForAnswer() }
         finishWithError(error)
       }
     }
+    if answering != nil { answerTask = listened } else { work = listened }
   }
 
   /// The microphone button: click to start, click again to send.
@@ -300,6 +325,13 @@ final class Model {
           return release()
         }
         if wordsAt == nil && ContinuousClock.now - started > .seconds(10) {
+          // A question stays on screen until it is answered.
+          if question != nil {
+            hearing?.cancel()
+            hearing = nil
+            microphone.close()
+            return waitForAnswer()
+          }
           halt()
           // Woken by mistake: go back to waiting without a fuss.
           if woken { return close() }
@@ -313,9 +345,21 @@ final class Model {
   // MARK: Typing
 
   func beginTyping() {
-    halt()
+    if answering != nil {
+      hotkeys.unregister(.confirm) // Return now sends what is typed.
+      answerTask?.cancel()
+      hearing?.cancel()
+      hearing = nil
+      bulbul.stop()
+      microphone.close()
+    } else {
+      halt()
+    }
     set(.typing, "Type your task and press Return.")
-    loops = [Loop(id: turn, done: false)]
+    if answering == nil {
+      steps = []
+      loops = [Loop(id: turn, done: false)]
+    }
     showBar(true)
   }
 
@@ -323,6 +367,7 @@ final class Model {
     let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return }
     typed = ""
+    if answering != nil { return reply(text) }
     set(.thinking, text)
     work = Task {
       do { try await answer(text) } catch { finishWithError(error) }
@@ -331,7 +376,6 @@ final class Model {
 
   // MARK: Answering
 
-  /// For now Unstuck can open apps and make a new file in them.
   private func answer(_ text: String) async throws {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty {
@@ -341,46 +385,98 @@ final class Model {
     if Model.isStop(text) { return stopAll() }
     guard let key else { return showProblem("Add your Sarvam key in Settings first.") }
     set(.thinking, text)
-    let apps = Apps.installed()
-    let move = try await Brain.decide(text, apps: Array(apps.keys), key: key)
+    steps = []
+    let apps = Apps.installed(), files = Video.files(for: text)
+    let openApp = AppTools.open(apps) { [weak self] in self?.status($0) }
+    video.progress = { [weak self] in self?.status($0) }
+    video.announce = { [weak self] in try await self?.say($0) }
+
+    let agent = Agent(
+      ui: self,
+      world: { [video] in
+        let resolve = await video.world(importable: files)
+        return ([openApp] + resolve.tools, resolve.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
+      },
+      decide: { [weak self] goal, done, state, tools in
+        self?.status("Thinking about the next step")
+        let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, key: key)
+        log.notice("actions: \(move.actions.map(\.tool).joined(separator: ", "), privacy: .public)")
+        return move
+      })
+    let reply = try await agent.run(text)
     try Task.checkCancellation()
-    log.notice("opening \(move.open.count) apps")
-
-    // One knot per thing to do: opening each app, and each new file.
-    let count = move.open.count + move.open.filter(\.newFile).count
-    if count > 0 { loops = (0..<count).map { Loop(id: turn * 10 + $0, done: false) } }
-    var knot = 0
-    var problems: [String] = []
-    for step in move.open {
-      set(.thinking, "Opening \(step.app)")
-      let running = await Apps.open(apps[step.app]!)
-      try Task.checkCancellation()
-      if running == nil { problems.append("I could not open \(step.app).") } else { loops[knot].done = true }
-      knot += 1
-      guard step.newFile else { continue }
-      defer { knot += 1 }
-      guard let running else { continue }
-      if !Menus.canMakeNew(in: step.app) {
-        problems.append("I cannot make a new file in \(step.app) yet.")
-      } else if !Menus.allowed() {
-        problems.append("Turn on Unstuck under Accessibility in Privacy and Security, then ask again.")
-      } else {
-        set(.thinking, "Making a new file in \(step.app)")
-        if let pressed = try await Menus.makeNew(in: running) {
-          log.notice("pressed \(pressed, privacy: .public)")
-          loops[knot].done = true
-        } else {
-          problems.append("I could not make a new file in \(step.app).")
-        }
-      }
-    }
-
-    let reply = problems.first ?? move.reply
-    set(.speaking, reply)
-    try await bulbul.speak(reply, key: key)
-    if problems.isEmpty { loops = loops.map { Loop(id: $0.id, done: true) } }
+    steps = steps.map { Step(title: $0.title, done: true) }
+    loops = loops.map { Loop(id: $0.id, done: true) }
+    try await say(reply)
     set(.idle, reply)
     hideSoon()
+  }
+
+  private func say(_ sentence: String) async throws {
+    guard let key else { return }
+    set(.speaking, sentence)
+    try await bulbul.speak(sentence, key: key)
+    try Task.checkCancellation()
+  }
+
+  // MARK: Steps and questions
+
+  func steps(_ new: [Step]) {
+    steps = new
+    loops = new.enumerated().map { Loop(id: turnOfTask * 10 + $0.offset, done: $0.element.done) }
+  }
+
+  func status(_ text: String) {
+    guard phase != .listening else { return }
+    set(.thinking, text)
+  }
+
+  /// Says the question, then listens for the answer. Keys, voice, clicks and typing all answer it.
+  func ask(_ question: String) async throws -> String {
+    self.question = question
+    defer { self.question = nil; answering = nil; hotkeys.unregister(.confirm) }
+    showBar(false)
+    let id = UUID()
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { waiting in
+        answering = (id, waiting)
+        hotkeys.register(.confirm, .confirm)
+        answerTask = Task {
+          do {
+            try await say(question)
+            if answering?.id == id && phase != .listening {
+              startListening(.answer)
+              sendOnPause()
+            }
+          } catch {}
+        }
+      }
+    } onCancel: {
+      Task { @MainActor [weak self] in self?.drop(id) }
+    }
+  }
+
+  private func waitForAnswer() {
+    set(.thinking, "Waiting for your answer: \(question ?? "")")
+  }
+
+  func reply(_ answer: String) {
+    guard let waiting = answering?.waiting else { return }
+    answering = nil
+    answerTask?.cancel()
+    hearing?.cancel()
+    hearing = nil
+    bulbul.stop()
+    microphone.close()
+    log.notice("question answered")
+    set(.thinking, answer)
+    waiting.resume(returning: answer)
+  }
+
+  private func drop(_ id: UUID? = nil) {
+    guard let current = answering, id == nil || current.id == id else { return }
+    answering = nil
+    current.waiting.resume(throwing: CancellationError())
   }
 
   nonisolated static func isStop(_ text: String) -> Bool {
@@ -413,6 +509,9 @@ final class Model {
     hearing?.cancel()
     hearing = nil
     bulbul.stop()
+    answerTask?.cancel()
+    drop()
+    video.stop()
     level = 0
     microphone.close()
     if busy { phase = .idle }
@@ -421,6 +520,8 @@ final class Model {
 
   /// Esc is only taken from other apps while something is running. Press it twice.
   private func escape() {
+    // For a yes or no, one Esc means no.
+    if answering != nil { return reply("no") }
     if let last = escapedAt, ContinuousClock.now - last < .seconds(1) {
       escapedAt = nil
       log.notice("Esc twice")

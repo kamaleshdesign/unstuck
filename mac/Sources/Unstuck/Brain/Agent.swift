@@ -1,0 +1,108 @@
+import Foundation
+
+struct Step: Equatable, Sendable { var title: String; var done: Bool }
+
+struct Action: Equatable, Sendable {
+  var tool: String
+  var value: String?
+  var flag: Bool?
+}
+
+struct Move: Equatable, Sendable {
+  var steps: [Step]
+  var actions: [Action]
+}
+
+/// Something Unstuck can do. `confirm` returns the question to ask first, or nil when it is free to run.
+struct Tool: Sendable {
+  var name: String
+  var help: String
+  var confirm: @MainActor @Sendable (_ value: String?) -> String? = { _ in nil }
+  var run: @MainActor @Sendable (_ value: String?, _ flag: Bool?) async throws -> String
+}
+
+@MainActor
+protocol AgentUI: AnyObject {
+  func steps(_ steps: [Step])
+  func status(_ text: String)
+  /// Says a question and returns the answer.
+  func ask(_ question: String) async throws -> String
+}
+
+/// Looks at what is there, asks for the next actions, checks each, runs them, and repeats. Ported from lib/agent.ts.
+@MainActor
+struct Agent {
+  static let maxTurns = 12
+
+  var ui: AgentUI
+  /// The tools that can work right now, and a description of the present state.
+  var world: () async throws -> (tools: [Tool], state: String)
+  var decide: (_ goal: String, _ log: [String], _ state: String, _ tools: [Tool]) async throws -> Move
+
+  func run(_ goal: String) async throws -> String {
+    var log: [String] = []
+    var seen: [String: Int] = [:]
+    func repeated(_ key: String) throws {
+      seen[key, default: 0] += 1
+      if seen[key]! > 3 { throw Sarvam.Failure("I kept trying the same thing and it did not work. Try saying the task another way.") }
+    }
+
+    for _ in 0..<Agent.maxTurns {
+      let now = try await world()
+      let move = try await decide(goal, Array(log.suffix(40)), now.state, now.tools)
+      try Task.checkCancellation()
+      if !move.steps.isEmpty { ui.steps(Array(move.steps.prefix(4))) }
+      if move.actions.isEmpty { try repeated("nothing"); continue }
+
+      for action in move.actions {
+        try Task.checkCancellation()
+        if action.tool == "done" { return action.value ?? "All done." }
+        if action.tool == "ask" {
+          // A question with no words is not worth bothering the person with.
+          guard let question = action.value else {
+            try repeated("ask|")
+            log.append("Failed: ask needs a question. If the task is complete, use done.")
+            break
+          }
+          try repeated("ask|\(question)")
+          let answer = try await ui.ask(question)
+          log += ["You asked: \(question)", "The person answered: \(answer)"]
+          break
+        }
+        guard let tool = now.tools.first(where: { $0.name == action.tool }) else {
+          try repeated("missing|\(action.tool)")
+          log.append("Failed: \(action.tool) cannot be used right now")
+          break
+        }
+        let label = [action.tool, action.value].compactMap { $0 }.joined(separator: " ")
+        try repeated("\(label)|\(action.flag ?? false)")
+        if let question = tool.confirm(action.value) {
+          guard try await approved(question) else {
+            log.append("The person said no to: \(label)")
+            break
+          }
+        }
+        do {
+          log.append("Did: \(label). \(try await tool.run(action.value, action.flag))")
+        } catch {
+          try Task.checkCancellation()
+          log.append("Failed: \(label) (\((error as? Sarvam.Failure)?.errorDescription ?? "it did not work"))")
+          break
+        }
+      }
+    }
+    throw Sarvam.Failure("This took more steps than I allow in one go. Try a smaller piece of it.")
+  }
+
+  /// Only a clear yes counts. Anything unsure is asked again.
+  private func approved(_ question: String) async throws -> Bool {
+    var asked = question
+    for _ in 0..<3 {
+      let answer = try await ui.ask(asked)
+      if Safety.isYes(answer) { return true }
+      if Safety.isNo(answer) { return false }
+      asked = "Please say yes or no. \(question)"
+    }
+    return false
+  }
+}

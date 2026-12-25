@@ -1,6 +1,14 @@
 # Unstuck for Mac
 
-Say "Hey Unstuck" and the task you keep avoiding, or hold ⌃⌥Space and let go when done. Work in progress: today it shows your words as you speak and says them back.
+Say "Hey Unstuck" and the task you keep avoiding, or hold ⌃⌥Space and let go when done. Unstuck splits it into a few tiny steps and does them with you.
+
+Today it opens apps and edits video in DaVinci Resolve: cut the silences and "um"s, add captions, make it vertical, import and export. Every edit is a new timeline, so yours is never changed. Design in Figma is next.
+
+## Video editing
+
+You need DaVinci Resolve Studio 21.1. Set Preferences, System, General, "External scripting using" to Local, then open a project.
+
+Try: "Cut the silences from this clip, add captions and make it vertical."
 
 ## Build it
 

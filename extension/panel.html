@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Unstuck</title><link rel="stylesheet" href="style.css"></head>
+<body class="panel">
+  <header><b>Unstuck</b><span><button id="sound" class="text" aria-pressed="true">Voice on</button><button id="settings" class="text">Settings</button></span></header>
+  <main>
+    <svg id="knot" viewBox="0 0 320 150" aria-hidden="true"><path id="line"/></svg>
+    <h1 id="title" aria-live="polite">What are you putting off?</h1>
+    <p id="status" aria-live="polite"></p>
+    <section id="body"></section>
+    <ol id="steps"></ol>
+  </main>
+  <footer>
+    <button id="mic">Say it</button>
+    <form id="form"><label class="sr" for="text">Type the task</label><input id="text" autocomplete="off" placeholder="or type it"><button class="line">Go</button></form>
+    <button id="stop" hidden>Stop</button>
+  </footer>
+  <script type="module" src="panel.js"></script>
+</body>
+</html>

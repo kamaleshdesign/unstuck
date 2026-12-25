@@ -1,0 +1,124 @@
+import Foundation
+import Network
+import Testing
+@testable import Unstuck
+
+@Test func readsSaarasMessages() {
+  #expect(Saaras.read(#"{"event":"transcript.partial","text":"cut the"}"#) == .partial("cut the"))
+  #expect(Saaras.read(#"{"event":"transcript.final","text":"Cut the silences."}"#) == .final("Cut the silences."))
+  #expect(Saaras.read(#"{"event":"error","is_fatal":true,"message":"bad key"}"#) == .failed("bad key"))
+  #expect(Saaras.read(#"{"event":"error","is_fatal":false,"message":"chunk_too_large"}"#) == .other)
+  #expect(Saaras.read(#"{"event":"session.begin"}"#) == .other)
+  #expect(Saaras.read("not json") == .other)
+}
+
+@Test func asksSaarasForWhatWeNeed() {
+  let items = URLComponents(url: Saaras.query(Saaras.socketURL), resolvingAgainstBaseURL: false)!.queryItems!
+  let q = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
+  #expect(q["model"] == "saaras:v4")
+  #expect(q["endpointing"] == "manual")
+  #expect(q["sample_rate"] == "16000")
+  #expect(q["keyterms"]!.hasPrefix("[\""))
+  #expect(Saaras.keyterms.count <= 50)
+}
+
+@Test func writesAWavHeader() {
+  let wav = Saaras.wav(Data(repeating: 0, count: 320))
+  #expect(wav.count == 44 + 320)
+  #expect(String(data: wav.prefix(4), encoding: .ascii) == "RIFF")
+  #expect(wav[24] == 0x80 && wav[25] == 0x3E) // 16000
+}
+
+@Test func asksBulbulForTheApprovedVoice() {
+  let body = Bulbul.body("Hello")
+  #expect(body["model"] as? String == "bulbul:v4-flash")
+  #expect(body["speaker"] as? String == "simran_en_customer")
+  #expect(body["language_code"] as? String == "en-IN")
+}
+
+@Test func repliesShortAndHearsStop() {
+  #expect(Model.reply(to: "Open Figma.") == "You said: Open Figma.")
+  #expect(Model.reply(to: String(repeating: "a ", count: 100)) == "I heard you. I cannot do tasks yet.")
+  #expect(Model.isStop("Stop."))
+  #expect(!Model.isStop("Stop the render after this"))
+}
+
+@Test func threadIsStraightWithNoKnots() {
+  let flat = ThreadShape.points(width: 300, height: 40, knots: [], size: 0.3, voice: 0, time: 0)
+  #expect(flat.allSatisfy { $0.y == 20 })
+}
+
+@Test func measuresHowLoudTheVoiceIs() {
+  let quiet: [Int16] = [0, 0, 0], loud: [Int16] = [32000, -32000]
+  #expect(quiet.withUnsafeBufferPointer(Microphone.level) == 0)
+  #expect(loud.withUnsafeBufferPointer(Microphone.level) == 1)
+}
+
+/// A stand-in Saaras on this Mac, so the socket code is proven without credits.
+@Test func talksToASocketAndGetsWordsBack() async throws {
+  let server = try FakeSaaras()
+  let port = try await server.start()
+  defer { server.stop() }
+
+  let partials = Partials()
+  let session = Saaras(key: "test", url: URL(string: "ws://127.0.0.1:\(port)/")!) { partials.all.append($0) }
+  session.send(Data(repeating: 0, count: 20_000))
+  let final = try await session.finish()
+
+  #expect(final == "Cut the silences.")
+  #expect(await partials.all == ["Cut the"])
+  #expect(server.events == ["speech_start", "audio_input", "audio_input", "audio_input", "audio_input", "speech_end"])
+  #expect(server.biggestFrame < 16_000)
+}
+
+@MainActor final class Partials { var all: [String] = []; nonisolated init() {} }
+
+final class FakeSaaras: @unchecked Sendable {
+  private let listener: NWListener
+  private let queue = DispatchQueue(label: "fake-saaras")
+  private var seen: [String] = []
+  private var biggest = 0
+  var events: [String] { queue.sync { seen } }
+  var biggestFrame: Int { queue.sync { biggest } }
+
+  init() throws {
+    let parameters = NWParameters.tcp
+    parameters.defaultProtocolStack.applicationProtocols.insert(NWProtocolWebSocket.Options(), at: 0)
+    listener = try NWListener(using: parameters, on: .any)
+  }
+
+  func start() async throws -> UInt16 {
+    listener.newConnectionHandler = { [weak self] connection in
+      guard let self else { return }
+      connection.start(queue: queue)
+      receive(connection)
+    }
+    return await withCheckedContinuation { ready in
+      listener.stateUpdateHandler = { [listener] state in
+        if case .ready = state { ready.resume(returning: listener.port!.rawValue) }
+      }
+      listener.start(queue: queue)
+    }
+  }
+
+  func stop() { listener.cancel() }
+
+  private func receive(_ connection: NWConnection) {
+    connection.receiveMessage { [weak self] data, _, _, error in
+      guard let self, let data, error == nil,
+            let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let event = o["event"] as? String else { return }
+      seen.append(event)
+      biggest = max(biggest, data.count)
+      if event == "speech_start" { send(connection, #"{"event":"transcript.partial","text":"Cut the"}"#) }
+      if event == "speech_end" { send(connection, #"{"event":"transcript.final","text":"Cut the silences."}"#) }
+      receive(connection)
+    }
+  }
+
+  private func send(_ connection: NWConnection, _ text: String) {
+    let meta = NWProtocolWebSocket.Metadata(opcode: .text)
+    let context = NWConnection.ContentContext(identifier: "text", metadata: [meta])
+    connection.send(content: Data(text.utf8), contentContext: context, completion: .idempotent)
+  }
+}

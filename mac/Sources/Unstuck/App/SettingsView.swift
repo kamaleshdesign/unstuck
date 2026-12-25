@@ -1,0 +1,140 @@
+import AVFoundation
+import Carbon.HIToolbox
+import ServiceManagement
+import SwiftUI
+
+/// Settings, and the first-run screen: the same three things are needed for both.
+struct SettingsView: View {
+  @Bindable var model: Model
+  let firstRun: Bool
+  @State private var key = ""
+  @State private var saved = Keychain.readKey() != nil
+  @State private var keyNote = ""
+  @State private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
+  @State private var atLogin = SMAppService.mainApp.status == .enabled
+  @State private var loginNote = ""
+  private let refresh = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 20) {
+      Text(firstRun ? "Say the task you keep avoiding" : "Unstuck settings")
+        .font(Theme.serif(30))
+      if firstRun {
+        Text("Unstuck starts it with you, by voice. It listens only while you hold the talk keys.")
+          .foregroundStyle(Theme.soft)
+      }
+
+      section("Your Sarvam key") {
+        HStack {
+          SecureField(saved ? "A key is saved. Paste to replace it" : "Paste your key", text: $key)
+            .textFieldStyle(.roundedBorder)
+            .onSubmit(save)
+            .accessibilityLabel("Sarvam key")
+          Button("Save", action: save).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+          if saved { Button("Remove") { Keychain.saveKey(""); saved = false; keyNote = "Key removed." } }
+        }
+        note(keyNote.isEmpty ? "Kept in your macOS Keychain and nowhere else." : keyNote)
+      }
+
+      section("Microphone") {
+        switch microphone {
+        case .authorized: note("Allowed.")
+        case .notDetermined:
+          Button("Allow the microphone") { Task { _ = await AVCaptureDevice.requestAccess(for: .audio) } }
+        default:
+          Button("Open microphone settings") {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+          }
+          note("Turn Unstuck on there.")
+        }
+      }
+
+      section("Talk keys") {
+        ShortcutField(model: model)
+        note(model.shortcutTaken ? "Another app owns those keys. Choose others."
+             : "Hold to talk, release to send. A quick tap lets you type. Press Esc twice to stop.")
+      }
+
+      section("Start up") {
+        Toggle("Open Unstuck when you log in", isOn: Binding(get: { atLogin }, set: { on in setAtLogin(on) }))
+        if !loginNote.isEmpty { note(loginNote) }
+      }
+
+      Text("Not an official Sarvam product.").font(Theme.sans(12)).foregroundStyle(Theme.soft)
+    }
+    .font(Theme.sans(14))
+    .foregroundStyle(Theme.ink)
+    .tint(Theme.indigo)
+    .padding(28)
+    .frame(width: 480, alignment: .leading)
+    .background(.white)
+    .onReceive(refresh) { _ in microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
+  }
+
+  private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Text(title).font(Theme.sans(14, weight: .semibold)).accessibilityAddTraits(.isHeader)
+      content()
+    }
+  }
+
+  private func note(_ text: String) -> some View {
+    Text(text).font(Theme.sans(12)).foregroundStyle(Theme.soft).fixedSize(horizontal: false, vertical: true)
+  }
+
+  private func save() {
+    guard !key.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+    saved = Keychain.saveKey(key)
+    keyNote = saved ? "Saved." : "The Keychain did not accept it."
+    key = ""
+  }
+
+  private func setAtLogin(_ on: Bool) {
+    do {
+      if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+      loginNote = ""
+    } catch {
+      loginNote = "macOS did not allow that. Check System Settings, General, Login Items."
+    }
+    atLogin = SMAppService.mainApp.status == .enabled
+  }
+}
+
+/// Click, then press the new keys. Needs at least one of Control, Option or Command.
+private struct ShortcutField: View {
+  let model: Model
+  @State private var monitor: Any?
+
+  var body: some View {
+    Button(monitor == nil ? model.shortcut.label : "Press the new keys, or Esc") {
+      monitor == nil ? start() : finish()
+    }
+    .accessibilityLabel("Change talk keys, now \(model.shortcut.label)")
+    .onDisappear(perform: finish)
+  }
+
+  private func start() {
+    model.pauseShortcut(true)
+    monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+      let code = Int(event.keyCode), flags = event.modifierFlags
+      if code == kVK_Escape { finish(); return nil }
+      var carbon = 0
+      if flags.contains(.control) { carbon |= controlKey }
+      if flags.contains(.option) { carbon |= optionKey }
+      if flags.contains(.command) { carbon |= cmdKey }
+      guard carbon != 0 else { return event }
+      if flags.contains(.shift) { carbon |= shiftKey }
+      let name = code == kVK_Space ? "Space" : (event.charactersIgnoringModifiers ?? "?").uppercased()
+      finish()
+      model.setShortcut(Shortcut(keyCode: UInt32(code), modifiers: UInt32(carbon), key: name))
+      return nil
+    }
+  }
+
+  private func finish() {
+    guard let monitor else { return }
+    NSEvent.removeMonitor(monitor)
+    self.monitor = nil
+    model.pauseShortcut(false)
+  }
+}

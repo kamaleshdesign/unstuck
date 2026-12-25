@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Unstuck settings</title><link rel="stylesheet" href="style.css"></head>
+<body class="settings">
+  <main>
+    <h1>Set up Unstuck</h1>
+    <form id="form">
+      <label>Sarvam API key
+        <input id="key" type="password" autocomplete="off" spellcheck="false">
+        <small>From your Indus dashboard. It is kept in this browser and sent only to Sarvam.</small></label>
+      <label>About you
+        <textarea id="about" rows="6" placeholder="Name, email, phone, city, job title. One per line."></textarea>
+        <small>Used to fill in forms. Leave out passwords, card numbers and ID numbers.</small></label>
+      <button class="yes">Save</button> <span id="saved" role="status"></span>
+    </form>
+    <section id="mic"><h2>Microphone</h2><p>Chrome asks once. After that you can talk to Unstuck in the side panel.</p>
+      <button id="allow" class="line">Allow microphone</button> <span id="micstate" role="status"></span></section>
+    <section><h2>What Unstuck can see</h2>
+      <p>While a task runs, the visible text and form fields of that tab go to Sarvam so it can choose the next step. Password, card and one-time code fields are left out. Nothing is read when no task is running.</p>
+      <p>Unstuck asks you before it sends, pays, deletes, posts or submits anything.</p></section>
+  </main>
+  <script type="module" src="settings.js"></script>
+</body>
+</html>

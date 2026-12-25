@@ -1,0 +1,68 @@
+import AppKit
+import Carbon.HIToolbox
+
+struct Shortcut: Codable, Equatable {
+  var keyCode: UInt32
+  var modifiers: UInt32 // Carbon flags
+  var key: String
+
+  static let talk = Shortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), key: "Space")
+  static let escape = Shortcut(keyCode: UInt32(kVK_Escape), modifiers: 0, key: "Esc")
+
+  var label: String {
+    var s = ""
+    if modifiers & UInt32(controlKey) != 0 { s += "⌃" }
+    if modifiers & UInt32(optionKey) != 0 { s += "⌥" }
+    if modifiers & UInt32(shiftKey) != 0 { s += "⇧" }
+    if modifiers & UInt32(cmdKey) != 0 { s += "⌘" }
+    return s + key
+  }
+}
+
+/// Global hotkeys through Carbon. Reports press and release and needs no permission.
+@MainActor
+final class Hotkeys {
+  enum ID: UInt32 { case talk = 1, escape = 2 }
+
+  var onPress: (ID) -> Void = { _ in }
+  var onRelease: (ID) -> Void = { _ in }
+  private var registered: [ID: EventHotKeyRef] = [:]
+
+  init() {
+    var events = [
+      EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+      EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
+    ]
+    InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+      var id = EventHotKeyID()
+      GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                        nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
+      let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
+      let raw = id.id
+      let address = UInt(bitPattern: context)
+      // Carbon delivers these on the main thread.
+      MainActor.assumeIsolated {
+        guard let pointer = UnsafeRawPointer(bitPattern: address), let id = ID(rawValue: raw) else { return }
+        let me = Unmanaged<Hotkeys>.fromOpaque(pointer).takeUnretainedValue()
+        if pressed { me.onPress(id) } else { me.onRelease(id) }
+      }
+      return noErr
+    }, events.count, &events, Unmanaged.passUnretained(self).toOpaque(), nil)
+  }
+
+  /// False when another app already owns the keys.
+  @discardableResult
+  func register(_ id: ID, _ shortcut: Shortcut) -> Bool {
+    unregister(id)
+    var ref: EventHotKeyRef?
+    let status = RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers,
+                                     EventHotKeyID(signature: OSType(0x554E_5354), id: id.rawValue),
+                                     GetApplicationEventTarget(), 0, &ref)
+    if let ref, status == noErr { registered[id] = ref }
+    return status == noErr
+  }
+
+  func unregister(_ id: ID) {
+    if let ref = registered.removeValue(forKey: id) { UnregisterEventHotKey(ref) }
+  }
+}

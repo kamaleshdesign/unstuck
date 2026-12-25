@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.kamalesh.unstuck</string>
+  <key>CFBundleName</key><string>Unstuck</string>
+  <key>CFBundleExecutable</key><string>Unstuck</string>
+  <key>CFBundleIconFile</key><string>Unstuck</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>15.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Unstuck listens only while you hold the talk keys, so you can say your task.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Unstuck asks other apps to open and act only when you give it a task.</string>
+</dict>
+</plist>

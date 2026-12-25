@@ -92,7 +92,9 @@ struct SettingsView: View {
     do {
       if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
       loginNote = ""
+      log.notice("open at login set to \(on)")
     } catch {
+      log.error("open at login failed: \(error.localizedDescription, privacy: .public)")
       loginNote = "macOS did not allow that. Check System Settings, General, Login Items."
     }
     atLogin = SMAppService.mainApp.status == .enabled
@@ -123,7 +125,7 @@ private struct ShortcutField: View {
       if flags.contains(.command) { carbon |= cmdKey }
       guard carbon != 0 else { return event }
       if flags.contains(.shift) { carbon |= shiftKey }
-      let name = code == kVK_Space ? "Space" : (event.charactersIgnoringModifiers ?? "?").uppercased()
+      let name = Shortcut.name(code, event.charactersIgnoringModifiers)
       finish()
       model.setShortcut(Shortcut(keyCode: UInt32(code), modifiers: UInt32(carbon), key: name))
       return nil

@@ -27,6 +27,7 @@ final class Model {
   static let tap = Duration.milliseconds(300)
   /// How long without a new word before a hands-free task is sent.
   static let pause = Duration.milliseconds(1800)
+  static let tooSoon = Duration.seconds(3)
 
   @ObservationIgnored var showBar: (_ typing: Bool) -> Void = { _ in }
   @ObservationIgnored var hideBar: () -> Void = {}
@@ -94,6 +95,7 @@ final class Model {
     shortcutTaken = !hotkeys.register(.talk, new)
     if shortcutTaken { hotkeys.register(.talk, shortcut); return }
     shortcut = new
+    log.notice("talk keys changed to \(new.label, privacy: .public)")
     UserDefaults.standard.set(try? JSONEncoder().encode(new), forKey: "talkShortcut")
   }
 
@@ -209,6 +211,12 @@ final class Model {
   /// The microphone button: click to start, click again to send.
   func micButton() {
     if phase == .listening {
+      // A second click before any word is heard is nearly always too early to send.
+      if wordsAt == nil && ContinuousClock.now - pressedAt < Model.tooSoon {
+        log.notice("mic button, no words yet, still listening")
+        line = "Listening. I have no words yet, so keep talking."
+        return
+      }
       log.notice("mic button, send")
       pressedAt = .now - Model.tap
       release()
@@ -267,7 +275,7 @@ final class Model {
   private func answer(_ text: String) async throws {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty {
-      return showProblem("I did not hear anything. Hold the keys and try again.")
+      return showProblem("I did not hear any words. Try again.")
     }
     if Model.isStop(text) { return stopAll() }
     guard let key else { return showProblem("Add your Sarvam key in Settings first.") }
@@ -316,6 +324,7 @@ final class Model {
   }
 
   private func halt() {
+    if phase == .speaking { log.notice("speech silenced") }
     turn += 1
     fade?.cancel()
     work?.cancel()
@@ -333,8 +342,10 @@ final class Model {
   private func escape() {
     if let last = escapedAt, ContinuousClock.now - last < .seconds(1) {
       escapedAt = nil
+      log.notice("Esc twice")
       return stopAll()
     }
+    log.notice("Esc once")
     escapedAt = .now
   }
 

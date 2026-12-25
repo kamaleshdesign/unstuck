@@ -51,6 +51,13 @@ import Testing
   #expect(Apps.installed()["Passwords"] == nil)
 }
 
+@Test func namesShortcutKeys() {
+  #expect(Shortcut.name(49, " ") == "Space")
+  #expect(Shortcut.name(122, "\u{F704}") == "F1")
+  #expect(Shortcut.name(0, "a") == "A")
+  #expect(Shortcut.name(105, "") == "Key 105")
+}
+
 @Test func hearsStop() {
   #expect(Model.isStop("Stop."))
   #expect(!Model.isStop("Stop the render after this"))

@@ -16,7 +16,7 @@ Saved on 25 Dec, after milestone 1.
 - VoiceOver and keyboard only
 
 ## To look at
-- Short clicked-microphone tries (1 to 2 seconds) came back with no words. Input volume was 47.
+- Short clicked-microphone tries came back with no words. Very quiet speech is understood in a test, so the likely cause was a second click before talking. A second click with no words yet now keeps listening (26 Dec). Not tried by voice.
 - No remote yet. Before the first push, decide which email the public commits show.
 
 ## Next

@@ -9,6 +9,19 @@ struct Shortcut: Codable, Equatable {
   static let talk = Shortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), key: "Space")
   static let escape = Shortcut(keyCode: UInt32(kVK_Escape), modifiers: 0, key: "Esc")
 
+  /// What to call a key on screen. Many keys type nothing that can be shown.
+  static func name(_ keyCode: Int, _ characters: String?) -> String {
+    let named = [
+      kVK_Space: "Space", kVK_Return: "Return", kVK_Tab: "Tab", kVK_Delete: "Delete",
+      kVK_LeftArrow: "Left arrow", kVK_RightArrow: "Right arrow", kVK_UpArrow: "Up arrow", kVK_DownArrow: "Down arrow",
+      kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
+      kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
+    ]
+    if let name = named[keyCode] { return name }
+    let typed = (characters ?? "").trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
+    return typed.isEmpty ? "Key \(keyCode)" : typed.uppercased()
+  }
+
   var label: String {
     var s = ""
     if modifiers & UInt32(controlKey) != 0 { s += "⌃" }

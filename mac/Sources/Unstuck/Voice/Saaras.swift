@@ -13,6 +13,8 @@ final class Saaras: Sendable {
   private let socket: URLSessionWebSocketTask
   private let outgoing: AsyncStream<Outgoing>.Continuation
   private let heard = Mutex(Data())
+  private let usedRest = Mutex(false)
+  var fellBack: Bool { usedRest.withLock { $0 } }
   private let sender: Task<Void, Error>
   private let receiver: Task<String, Error>
 
@@ -40,7 +42,12 @@ final class Saaras: Sendable {
     }
     receiver = Task {
       while true {
-        guard case .string(let text) = try await socket.receive() else { continue }
+        let text: String
+        switch try await socket.receive() {
+        case .string(let s): text = s
+        case .data(let d): text = String(decoding: d, as: UTF8.self)
+        @unknown default: continue
+        }
         switch Saaras.read(text) {
         case .partial(let words): await onPartial(words)
         case .final(let words): return words
@@ -83,6 +90,8 @@ final class Saaras: Sendable {
       }
     } catch {
       try Task.checkCancellation()
+      log.error("Saaras socket failed: \(error.localizedDescription, privacy: .public)")
+      usedRest.withLock { $0 = true }
       return try await Saaras.transcribe(heard.withLock { $0 }, key: key)
     }
   }

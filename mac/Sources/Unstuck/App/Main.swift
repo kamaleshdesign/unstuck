@@ -10,6 +10,11 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private var settings: NSWindow?
 
   static func main() {
+    let arguments = CommandLine.arguments
+    if let at = arguments.firstIndex(of: "--check"), at + 1 < arguments.count {
+      Task { exit(await Check.run(arguments[at + 1]) ? 0 : 1) }
+      RunLoop.main.run()
+    }
     let app = NSApplication.shared
     let delegate = Unstuck()
     app.delegate = delegate

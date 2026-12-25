@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /// What Unstuck is doing right now, and the one place that changes it.
@@ -35,18 +36,50 @@ final class Model {
   @ObservationIgnored private var escapedAt: ContinuousClock.Instant?
   /// Counts utterances, so late audio from an old one is ignored.
   @ObservationIgnored private var turn = 0
+  @ObservationIgnored private var chunks = 0
+  @ObservationIgnored private var peak: Float = 0
 
   var busy: Bool { phase == .listening || phase == .thinking || phase == .speaking }
 
   func startHotkeys() {
     hotkeys.onPress = { [unowned self] id in
       switch id {
-      case .talk: press()
+      case .talk:
+        log.notice("talk keys down")
+        press()
+        watchKeys()
       case .escape: escape()
       }
     }
-    hotkeys.onRelease = { [unowned self] id in if id == .talk { release() } }
+    hotkeys.onRelease = { [unowned self] id in
+      guard id == .talk else { return }
+      log.notice("talk keys up")
+      release()
+    }
     shortcutTaken = !hotkeys.register(.talk, shortcut)
+  }
+
+  /// Carbon can miss the release, for example when the modifiers come up first.
+  /// So also watch Control, Option and Command, which needs no permission.
+  private func watchKeys() {
+    guard phase == .listening else { return }
+    let mine = turn
+    var wanted: NSEvent.ModifierFlags = []
+    if shortcut.modifiers & UInt32(controlKey) != 0 { wanted.insert(.control) }
+    if shortcut.modifiers & UInt32(optionKey) != 0 { wanted.insert(.option) }
+    if shortcut.modifiers & UInt32(cmdKey) != 0 { wanted.insert(.command) }
+    Task {
+      var seen = false
+      while turn == mine, phase == .listening {
+        let held = NSEvent.modifierFlags.isSuperset(of: wanted)
+        if held { seen = true }
+        if seen && !held {
+          log.notice("talk keys up, seen by watching")
+          return release()
+        }
+        try? await Task.sleep(for: .milliseconds(40))
+      }
+    }
   }
 
   func setShortcut(_ new: Shortcut) {
@@ -88,7 +121,9 @@ final class Model {
 
     turn += 1
     let mine = turn
-    set(.listening, "Listening")
+    set(.listening, "Listening. Release the keys to send.")
+    chunks = 0
+    peak = 0
     loops = [Loop(id: mine, done: false)]
     showBar(false)
 
@@ -103,6 +138,8 @@ final class Model {
         Task { @MainActor in
           guard let self, self.turn == mine, self.phase == .listening else { return }
           self.level = Double(level)
+          self.chunks += 1
+          self.peak = max(self.peak, level)
         }
       },
       onFailure: { [weak self] in
@@ -117,16 +154,22 @@ final class Model {
   /// The talk keys came up, or the microphone button was used again.
   func release() {
     guard phase == .listening, let hearing else { return }
-    if ContinuousClock.now - pressedAt < Model.tap { return beginTyping() }
+    if ContinuousClock.now - pressedAt < Model.tap {
+      log.notice("short tap, typing")
+      return beginTyping()
+    }
     self.hearing = nil
-    let words = line == "Listening" ? "" : line
+    let words = line.hasPrefix("Listening.") ? "" : line
     set(.thinking, words.isEmpty ? "Working out what you said" : words)
     level = 0
     work = Task {
       do {
         try await Task.sleep(for: .milliseconds(150)) // Keep the end of the last word.
         await microphone.stop()
+        log.notice("sent \(self.chunks) pieces of audio, loudest \(self.peak, format: .fixed(precision: 2))")
+        if chunks == 0 { throw Sarvam.Failure("The microphone sent no sound. Check the input in System Settings, Sound.") }
         let final = try await hearing.finish()
+        log.notice("heard \(final.count) characters")
         try Task.checkCancellation()
         try await answer(final)
       } catch {
@@ -196,6 +239,7 @@ final class Model {
 
   /// Everything halts at once: listening, speech and any running work.
   func stopAll() {
+    log.notice("stopped")
     halt()
     set(.idle, "Stopped.")
     hideSoon()
@@ -246,6 +290,7 @@ final class Model {
   }
 
   private func showProblem(_ text: String) {
+    log.error("shown to the person: \(text, privacy: .public)")
     set(.idle, text)
     isProblem = true
     showBar(false)

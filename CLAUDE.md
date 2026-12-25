@@ -233,4 +233,10 @@ Public repo. A commit every day. Saaras, Sarvam-105B and Bulbul all used in real
 
 ## Not proven yet
 
-Nothing in `mac/` exists yet. The website was tested only with the scripted stand-in, not with real Sarvam replies. The Resolve and Figma plans come from their current docs and have not been run. Prove the riskiest call of each milestone first with a tiny script, then build around it. Delete lines here as they are proven.
+Milestone 1 works on the user's Mac (25 Dec): signing, hold-to-talk, live words from Saaras, a Bulbul reply, opening apps with Sarvam-105B. Not tried yet: Esc twice, dragging the bar, open at login, changing the talk keys, VoiceOver.
+
+- Build with `mac/scripts/build.sh` and test with `mac/scripts/test.sh`. They work around stale files in the Command Line Tools that break plain `swift build`.
+- Each new build makes macOS ask once for the Keychain key. The user must choose Always Allow. Never read the key on the main thread.
+- `Unstuck --check file.wav` and `Unstuck --ask "text"` test Sarvam with the saved key, without the microphone.
+
+The website was tested only with the scripted stand-in, not with real Sarvam replies. The Resolve and Figma plans come from their current docs and have not been run. Prove the riskiest call of each milestone first with a tiny script, then build around it. Delete lines here as they are proven.

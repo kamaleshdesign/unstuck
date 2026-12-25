@@ -51,19 +51,24 @@ export async function speech(key: string, text: string): Promise<Buffer> {
 
 /** Sarvam-105B: JSON that follows the schema and passes `usable`. */
 export async function decide<T>(key: string, ask: { name: string; system: string; schema: object }, user: string, usable: (a: any) => T | null): Promise<T> {
-  // Thinking shares the token budget with the answer, so the second try turns it off.
-  for (const reasoning_effort of ["low", null]) {
+  let nudge = "";
+  // Thinking shares the token budget with the answer, so the last try turns it off.
+  for (const reasoning_effort of ["low", "low", null]) {
     const out = await call(key, "/v2/chat/completions", {
       model: "sarvam-105b",
-      messages: [{ role: "system", content: ask.system }, { role: "user", content: user }],
-      temperature: 0.2, max_tokens: 4000, reasoning_effort,
+      messages: [{ role: "system", content: ask.system }, { role: "user", content: user + nudge }],
+      temperature: nudge ? 0.6 : 0.2, max_tokens: 4000, reasoning_effort,
       response_format: { type: "json_schema", json_schema: { name: ask.name, schema: ask.schema, strict: true } },
     });
+    let answer: any = null;
     try {
-      const answer = usable(JSON.parse(out.choices?.[0]?.message?.content ?? ""));
-      if (answer) return answer;
+      answer = JSON.parse(out.choices?.[0]?.message?.content ?? "");
+      const good = usable(answer);
+      if (good) return good;
     } catch { /* cut-off answer: try again */ }
-    console.warn("Sarvam answer not usable:", ask.name, out.choices?.[0]?.finish_reason, out.usage?.completion_tokens); // Never the person's text.
+    const empty = answer && typeof answer === "object" ? Object.keys(answer).filter((k) => k !== "question" && !answer[k]) : [];
+    nudge = `\n\nYour last answer could not be used.${empty.length ? ` These were empty: ${empty.join(", ")}.` : ""} Write the full result now.`;
+    console.warn("Sarvam answer not usable:", ask.name, out.choices?.[0]?.finish_reason, out.usage?.completion_tokens, empty.join(",")); // Field names only, never the person's text.
   }
   throw new SarvamError(502, "I could not work out the next step. Try saying the task another way.");
 }

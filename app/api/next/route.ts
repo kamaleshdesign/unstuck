@@ -1,4 +1,4 @@
-import { compare, finishButton, plan, reply, write } from "@/lib/compose";
+import { compare, finishButton, plan, reply, summary, write } from "@/lib/compose";
 import { computerFor } from "@/lib/computer";
 import { failed, keyFor } from "@/lib/guard";
 import { describe, FILL, pick, type Tool } from "@/lib/prompt";
@@ -58,12 +58,12 @@ export async function POST(req: Request) {
     const source = `${said}\n${elements.map((e: El) => e.value).join("\n")}`;
     const result = await decide(key, FILL[tool], user, (a) => {
       const question = s(a?.question, 200).trim();
-      if (question && asked < 2) return { question, out: null, summary: "" };
+      if (question && asked < 2) return { question, out: null, said: "" };
       const out = tool === "Reply" ? reply(a, value("Message you got")) : tool === "Plan" ? plan(a, now) : compare(a, source);
-      return out && { question: "", out, summary: s(a.summary, 240).trim() };
+      return out && { question: "", out, said: s(a.summary, 240).trim() };
     });
     if (!result.out) return send(tool, 0, act("ask", null, result.question));
     const button = finishButton(tool, said), el = button && elements.find((e: El) => e.name === button);
-    return send(tool, 1, ...write(result.out, elements), el ? act("click", el.id) : act("done", null, result.summary || "It is ready on the desk."));
+    return send(tool, 1, ...write(result.out, elements), el ? act("click", el.id) : act("done", null, summary(tool, result.out, result.said)));
   } catch (e) { return failed(e); }
 }

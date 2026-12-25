@@ -31,9 +31,11 @@ export function plan(a: any, now: string): Out | null {
   if (steps.length < 2) return null;
   steps[0].minutes = Math.min(steps[0].minutes, 5);
 
-  const end = toMin(clean(a.finish_by, 5)), first = given ?? soon;
+  // An end time only counts when it leaves room for real work.
+  const first = given ?? soon, spare = Math.round(Number(a.minutes_free)) || 0, by = toMin(clean(a.finish_by, 5)) ?? (spare > 0 ? first + spare : null);
+  const end = by && by >= first + 15 ? by : null;
   const oneDay = steps.every((s) => s.day === steps[0].day);
-  if (oneDay && end && end > first + 5) {
+  if (oneDay && end) {
     // Too long for the time they have: shorten the later steps evenly, in fives.
     const rest = steps.slice(1), room = end - first - steps[0].minutes, sum = rest.reduce((n, s) => n + s.minutes, 0);
     if (sum > room) for (const s of rest) s.minutes = Math.max(5, Math.floor((s.minutes * room) / sum / 5) * 5);
@@ -45,7 +47,7 @@ export function plan(a: any, now: string): Out | null {
     s.start = free;
     free = s.start + s.minutes;
   }
-  const kept = steps.filter((s) => s.start + s.minutes <= (oneDay && end && end > first ? end : 1440));
+  const kept = steps.filter((s) => s.start + s.minutes <= (oneDay && end ? end : 1440));
   if (kept.length < 2) return null;
   return [{ label: "What has to get done", text: clean(a.task, 90) }, ...Array.from({ length: 5 }, (_, i) => kept[i]).flatMap((s, i) => [
     { label: `Start ${i + 1}`, text: s ? toTime(s.start) : "" }, { label: `Step ${i + 1}`, text: s?.step ?? "" },
@@ -85,4 +87,14 @@ export function write(out: Out, elements: El[]): Action[] {
     const el = elements.find((e) => e.name === label && e.role !== "button");
     return el && el.value !== text ? [{ type: "type" as const, id: el.id, text, risky: false }] : [];
   });
+}
+
+const spoken = (t: string) => { const [h, m] = t.split(":").map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`; };
+
+/** What to say at the end, taken from the finished desk so it is always true. */
+export function summary(tool: Tool, out: Out, written: string): string {
+  const get = (l: string) => out.find((o) => o.label === l)?.text ?? "";
+  if (tool === "Plan") return `Your plan starts at ${spoken(get("Start 1"))}. First step: ${get("Step 1").replace(/[.!]+$/, "")}.`;
+  if (tool === "Compare") return `${get("Best pick and why").split(". ")[0]} suits you best. The reason is on the desk.`;
+  return written || "Your message is ready on the desk.";
 }

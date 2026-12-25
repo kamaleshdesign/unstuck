@@ -1,56 +1,114 @@
+<img src="public/icon.png" alt="" width="72" height="72">
+
 # Unstuck
 
-Say the task you keep avoiding. Unstuck does it on a desk in front of you, and asks before anything leaves.
+Say the task you keep avoiding. Unstuck starts it with you, by voice, on your Mac.
 
 Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This is an independent project, not an official Sarvam product.
 
 ## What it does
 
-| Tool | You give | You get |
+Unstuck is a Mac menu bar app with a small voice bar that floats over your other apps. Say "Hey Unstuck" and your task, or hold control, option and space. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
+
+| You say | What happens |
+| --- | --- |
+| "Open Figma and make a new file." | Opens the app and uses its File menu |
+| "Cut the silences from this clip, add captions and make it vertical." | DaVinci Resolve makes new timelines with the pauses cut, captions added and a 1080 x 1920 picture |
+| "Design an Instagram poster for our Pongal event, orange and blue." | Draws real Figma layers with auto layout, which you can keep editing by hand |
+
+For an event poster it asks for the date, time and venue instead of making them up.
+
+## Where it stands
+
+Early and still being built. There is no download yet, so you build it yourself.
+
+| Part | State |
+| --- | --- |
+| Hold to talk, live words, spoken replies, opening apps | Works |
+| "Hey Unstuck" | Works |
+| Video in DaVinci Resolve | Runs on a test project with a typed task. The full sentence has not been tested by voice |
+| Design in Figma | The drawing code and the Sarvam designs are checked. The plugin has not yet been run inside the Figma desktop app |
+| Downloadable app | Not yet |
+
+## Sarvam models used
+
+| Model | Job | Code |
 | --- | --- | --- |
-| Reply | The message you got and what you want to say | A reply, ready as a Gmail draft |
-| Plan | A task and your free time | Up to five small steps, the first one tiny, as a calendar file |
-| Compare | Details of two or three options | A table and one pick with the reason, as a spreadsheet file |
+| Saaras v4 | Turns your voice into words while you talk | [`Voice/Saaras.swift`](mac/Sources/Unstuck/Voice/Saaras.swift) |
+| Sarvam-105B | Picks the next actions and the design, as strict JSON | [`Brain/Brain.swift`](mac/Sources/Unstuck/Brain/Brain.swift), [`Figma/Designer.swift`](mac/Sources/Unstuck/Figma/Designer.swift) |
+| Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
 
-You speak or type. A pointer moves across the desk while the work happens. Each step is a knot in the thread on top, and it pulls straight when the step is done.
+A finished design is also sent to `gemma4`, served by Sarvam, to look for visible problems. That check has not been tested yet.
 
-## Sarvam products used
+## Install
 
-| Product | Job | Code |
-| --- | --- | --- |
-| Saaras v4 | Turns your voice into the task and your answers | `lib/sarvam.ts` `transcribe` |
-| Sarvam-105B | Reads the desk's controls and picks the next actions as strict JSON | `lib/prompt.ts`, `lib/sarvam.ts` `decide` |
-| Bulbul v4 Flash | Speaks questions, permission requests and results | `lib/sarvam.ts` `speech` |
+You need:
 
-## Run it
-
-Needs Node.js 20.9 or newer.
+- An Apple silicon Mac with macOS 15 or later
+- The Command Line Tools: `xcode-select --install`
+- A [Sarvam API key](https://dashboard.sarvam.ai)
 
 ```bash
-npm install
-cp .env.example .env.local   # add your SARVAM_API_KEY
-npm run dev
+git clone https://github.com/kamaleshdesign/unstuck.git
 ```
 
-Open http://localhost:3000.
-
-To work without credits, run `npm run mock` in a second terminal and set these two lines in `.env.local`. The stand-in only knows the three samples.
-
-```
-SARVAM_API_KEY=mock
-SARVAM_BASE_URL=http://localhost:4020
+```bash
+cd unstuck/mac
 ```
 
-## Put it online
+Run this once. It makes a self-signed certificate, so macOS remembers your permissions when you build again.
 
-Import the repo in Vercel and add `SARVAM_API_KEY`. No database is needed. Visitors share that key up to `HOURLY_LIMIT` requests an hour each, or add their own key in Settings. The limit is counted in server memory, so watch your credits after sharing the link.
+```bash
+scripts/make-cert.sh
+```
+
+This builds, signs and installs `/Applications/Unstuck.app`.
+
+```bash
+scripts/build.sh
+```
+
+Open Unstuck, paste your Sarvam key into Settings and allow the microphone. The key is kept in your macOS Keychain. macOS may ask you to let Unstuck read it after each new build.
+
+### For video
+
+You need DaVinci Resolve Studio 21.1. In Resolve, open Preferences, System, General, set "External scripting using" to Local, then open a project.
+
+### For design
+
+You need the Figma desktop app. Once, choose Plugins, Development, Import plugin from manifest and pick the file that Unstuck's Settings shows. Then run Unstuck from that menu, type the pairing code from Settings, and keep the plugin open while you design.
 
 ## How it stays safe
 
-- `lib/safety.ts` decides in code which actions need a yes. The model cannot skip it.
-- The prompt stays on the server, so the public route only works for desk tasks.
-- The desk is saved in the visitor's browser. Its text goes to Sarvam only while a task runs.
+- Every video edit makes a new timeline. Yours is never changed.
+- It asks before it exports a video, and only a clear yes counts. This is decided in code, not by the model.
+- The model only fills in the details of a fixed list of actions. It cannot run code or commands of its own.
+- "Hey Unstuck" is recognized on your Mac, and nothing goes to Sarvam until you have said it. The microphone stays on while this is switched on, and you can switch it off in Settings.
+- The Figma plugin talks to the app only on your own computer, and needs the pairing code.
 
-## Chrome extension
+## Project layout
 
-`extension/` holds an early Chrome extension that works on other websites. After changing it, rebuild the download with `rm public/unstuck-extension.zip && zip -r public/unstuck-extension.zip extension`.
+| Folder | What is in it |
+| --- | --- |
+| `mac/Sources/` | The Mac app, in Swift and SwiftUI |
+| `mac/resolve/` | The bridge to DaVinci Resolve |
+| `mac/figma-plugin/` | The Figma plugin |
+| `mac/Tests/` | Unit tests. Run them with `scripts/test.sh` inside `mac/` |
+| `app/`, `components/`, `lib/` | The website, in Next.js |
+| `computer/`, `extension/` | Earlier experiments that the Mac app does not use |
+
+## Website
+
+The [website](https://unstuck-roan-six.vercel.app) still shows an earlier browser demo and is being redesigned. To run it, copy `.env.example` to `.env.local`, add your key, then:
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+## Licence
+
+[MIT](LICENSE). The fonts in `mac/Resources/Fonts` are Onest and Newsreader, under the Open Font License.

@@ -28,7 +28,7 @@ export const FILL = {
     schema: obj({ question: str, subject: str, reply: str, summary: str }),
     system: `You write a message for a person who has been putting it off. It goes out in their name.
 subject: under 8 words.
-reply: the full message in their voice. Short, polite, natural English, with a greeting and a closing line on separate lines. Say what they told you to say. End after the closing line. You do not know the person's name, so never write a name or a placeholder such as [Your name] there.
+reply: the full message in their voice. Short, polite, natural English. Greet the one who wrote to them by name if the message shows it. Put the greeting and the closing on separate lines. Say what they told you to say. End with "Thanks," or a similar closing and nothing after it. You do not know the name of the person you write for. Never sign with the sender's name or a placeholder such as [Your name].
 ${ALWAYS}`,
   },
   Plan: {

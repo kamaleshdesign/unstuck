@@ -7,9 +7,14 @@ const clean = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice
 const toMin = (t: string) => { const m = /^(\d{1,2}):(\d\d)$/.exec(t); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
 const toTime = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 
-export function reply(a: any): Out | null {
+export function reply(a: any, got = ""): Out | null {
   // A leftover "[Your name]" must never reach a real message.
-  const text = clean(a.reply, 4000).replace(/[ \t]*\[[^\]\n]{1,40}\]/g, "").replace(/\n{3,}/g, "\n\n").trim();
+  const lines = clean(a.reply, 4000).replace(/[ \t]*\[[^\]\n]{1,40}\]/g, "").replace(/\n{3,}/g, "\n\n").trim().split("\n");
+  // The person answers this message, so it must not be signed by whoever sent it.
+  const sender = got.trim().split("\n").slice(-2).join(" ").toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 2);
+  const sign = lines.at(-1)!.toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+  if (lines.length > 2 && sign.length < 6 && !/\b(thank|regards|soon|you)/i.test(lines.at(-1)!) && sign.some((w) => sender.includes(w))) lines.pop();
+  const text = lines.join("\n").trim();
   return !text ? null : [{ label: "Subject", text: clean(a.subject, 120).replace(/\[[^\]\n]{1,40}\]/g, "").trim() }, { label: "Your reply", text }];
 }
 

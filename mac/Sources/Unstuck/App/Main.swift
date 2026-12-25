@@ -11,9 +11,12 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   static func main() {
     let arguments = CommandLine.arguments
-    if let at = arguments.firstIndex(of: "--check"), at + 1 < arguments.count {
-      Task { exit(await Check.run(arguments[at + 1]) ? 0 : 1) }
-      RunLoop.main.run()
+    for (flag, check) in [("--check", Check.run), ("--ask", Check.ask)] {
+      if let at = arguments.firstIndex(of: flag), at + 1 < arguments.count {
+        let value = arguments[at + 1]
+        Task { exit(await check(value) ? 0 : 1) }
+        RunLoop.main.run()
+      }
     }
     let app = NSApplication.shared
     let delegate = Unstuck()
@@ -31,9 +34,11 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
     model.startHotkeys()
     makeStatusItem()
     makeMainMenu()
-    if Keychain.readKey() == nil || !UserDefaults.standard.bool(forKey: "welcomed") {
-      UserDefaults.standard.set(true, forKey: "welcomed")
-      openSettings(firstRun: true)
+    let welcomed = UserDefaults.standard.bool(forKey: "welcomed")
+    UserDefaults.standard.set(true, forKey: "welcomed")
+    Task {
+      await model.loadKey()
+      if model.key == nil || !welcomed { openSettings(firstRun: true) }
     }
   }
 

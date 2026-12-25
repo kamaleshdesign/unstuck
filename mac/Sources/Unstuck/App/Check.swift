@@ -5,8 +5,26 @@ let log = Logger(subsystem: "com.kamalesh.unstuck", category: "voice")
 
 /// `Unstuck --check speech.wav` sends a recording through Saaras and Bulbul with the saved key
 /// and prints what happened. It needs no microphone and never prints the key.
+///
+/// `Unstuck --ask "open Figma"` prints what the brain would open, without opening it.
 @MainActor
 enum Check {
+  static func ask(_ text: String) async -> Bool {
+    guard let key = Keychain.readKey() else { print("No key is saved."); return false }
+    do {
+      let apps = Apps.installed()
+      let start = Date()
+      let move = try await Brain.decide(text, apps: Array(apps.keys), key: key)
+      print("Open: \(move.open)")
+      print("Reply: \(move.reply)")
+      print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   static func run(_ path: String) async -> Bool {
     guard let key = Keychain.readKey() else { print("No key is saved."); return false }
     guard let wav = try? Data(contentsOf: URL(fileURLWithPath: path)), let at = wav.range(of: Data("data".utf8)) else {

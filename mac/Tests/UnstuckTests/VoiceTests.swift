@@ -36,9 +36,22 @@ import Testing
   #expect(body["language_code"] as? String == "en-IN")
 }
 
-@Test func repliesShortAndHearsStop() {
-  #expect(Model.reply(to: "Open Figma.") == "You said: Open Figma.")
-  #expect(Model.reply(to: String(repeating: "a ", count: 100)) == "I heard you. I cannot do tasks yet.")
+@Test func opensOnlyAppsThatExist() {
+  let apps = ["Figma", "Notes"]
+  let move = Brain.read(#"{"open":["figma","Terminal; rm -rf","Figma"],"reply":"Opening Figma."}"#, apps: apps)
+  #expect(move == Brain.Move(open: ["Figma"], reply: "Opening Figma."))
+  #expect(Brain.read("cut off", apps: apps) == nil)
+}
+
+@Test func neverOffersPasswordOrPaymentApps() {
+  #expect(!Apps.allowed("Passwords"))
+  #expect(!Apps.allowed("Keychain Access"))
+  #expect(!Apps.allowed("1Password"))
+  #expect(Apps.allowed("Figma"))
+  #expect(Apps.installed()["Passwords"] == nil)
+}
+
+@Test func hearsStop() {
   #expect(Model.isStop("Stop."))
   #expect(!Model.isStop("Stop the render after this"))
 }

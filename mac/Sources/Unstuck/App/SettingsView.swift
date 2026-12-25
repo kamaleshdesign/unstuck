@@ -8,12 +8,12 @@ struct SettingsView: View {
   @Bindable var model: Model
   let firstRun: Bool
   @State private var key = ""
-  @State private var saved = Keychain.readKey() != nil
   @State private var keyNote = ""
   @State private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
   @State private var atLogin = SMAppService.mainApp.status == .enabled
   @State private var loginNote = ""
   private let refresh = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+  private var saved: Bool { model.key != nil }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 20) {
@@ -31,7 +31,7 @@ struct SettingsView: View {
             .onSubmit(save)
             .accessibilityLabel("Sarvam key")
           Button("Save", action: save).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
-          if saved { Button("Remove") { Keychain.saveKey(""); saved = false; keyNote = "Key removed." } }
+          if saved { Button("Remove") { if model.saveKey("") { keyNote = "Key removed." } } }
         }
         note(keyNote.isEmpty ? "Kept in your macOS Keychain and nowhere else." : keyNote)
       }
@@ -84,8 +84,7 @@ struct SettingsView: View {
 
   private func save() {
     guard !key.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-    saved = Keychain.saveKey(key)
-    keyNote = saved ? "Saved." : "The Keychain did not accept it."
+    keyNote = model.saveKey(key) ? "Saved." : "The Keychain did not accept it."
     key = ""
   }
 

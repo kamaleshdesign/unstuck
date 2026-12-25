@@ -9,6 +9,7 @@ enum Keychain {
     kSecAttrAccount as String: "sarvam-api-key",
   ] }
 
+  /// This can wait on a macOS dialog, so never call it from the main thread of the app.
   static func readKey() -> String? {
     var q = query
     q[kSecReturnData as String] = true

@@ -18,6 +18,10 @@ final class Model {
   private(set) var shortcut = Model.savedShortcut()
   private(set) var shortcutTaken = false
 
+  /// The key is read once, because macOS may stop to ask before handing it over.
+  private(set) var key: String?
+  private(set) var loadingKey = true
+
   static let hint = "Hold the talk keys and say the task you keep avoiding."
   /// Shorter holds than this count as a tap.
   static let tap = Duration.milliseconds(300)
@@ -98,6 +102,22 @@ final class Model {
     UserDefaults.standard.data(forKey: "talkShortcut").flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) } ?? .talk
   }
 
+  // MARK: The key
+
+  func loadKey() async {
+    let saved = await Task.detached { Keychain.readKey() }.value
+    key = saved ?? key
+    loadingKey = false
+  }
+
+  func saveKey(_ new: String) -> Bool {
+    guard Keychain.saveKey(new) else { return false }
+    let new = new.trimmingCharacters(in: .whitespacesAndNewlines)
+    key = new.isEmpty ? nil : new
+    loadingKey = false
+    return true
+  }
+
   // MARK: Talking
 
   /// The talk keys went down, or the microphone button was used.
@@ -105,7 +125,8 @@ final class Model {
     guard phase != .listening else { return }
     halt() // Silences speech at once.
     pressedAt = .now
-    guard let key = Keychain.readKey() else {
+    guard let key else {
+      if loadingKey { return showProblem("macOS is asking about your key. Type your Mac password there and choose Always Allow.") }
       showProblem("Add your Sarvam key in Settings first.")
       return showSettings()
     }
@@ -182,10 +203,13 @@ final class Model {
   /// The microphone button: click to start, click again to send.
   func micButton() {
     if phase == .listening {
+      log.notice("mic button, send")
       pressedAt = .now - Model.tap
       release()
     } else {
+      log.notice("mic button, listen")
       press()
+      if phase == .listening { line = "Listening. Click the microphone to send." }
     }
   }
 
@@ -210,25 +234,35 @@ final class Model {
 
   // MARK: Answering
 
-  /// Milestone 1 has no brain yet: it says back what it heard.
+  /// For now Unstuck can do one thing with what it heard: open apps.
   private func answer(_ text: String) async throws {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty {
       return showProblem("I did not hear anything. Hold the keys and try again.")
     }
     if Model.isStop(text) { return stopAll() }
-    guard let key = Keychain.readKey() else { return showProblem("Add your Sarvam key in Settings first.") }
-    let reply = Model.reply(to: text)
+    guard let key else { return showProblem("Add your Sarvam key in Settings first.") }
+    set(.thinking, text)
+    let apps = Apps.installed()
+    let move = try await Brain.decide(text, apps: Array(apps.keys), key: key)
+    try Task.checkCancellation()
+    log.notice("opening \(move.open.count) apps")
+
+    var failed: [String] = []
+    if !move.open.isEmpty { loops = move.open.indices.map { Loop(id: turn * 10 + $0, done: false) } }
+    for (i, name) in move.open.enumerated() {
+      set(.thinking, "Opening \(name)")
+      if await !Apps.open(apps[name]!) { failed.append(name) }
+      try Task.checkCancellation()
+      if !failed.contains(name) { loops[i].done = true }
+    }
+
+    let reply = failed.isEmpty ? move.reply : "I could not open \(failed.joined(separator: " or "))."
     set(.speaking, reply)
     try await bulbul.speak(reply, key: key)
-    loops = loops.map { Loop(id: $0.id, done: true) }
+    if failed.isEmpty { loops = loops.map { Loop(id: $0.id, done: true) } }
     set(.idle, reply)
     hideSoon()
-  }
-
-  nonisolated static func reply(to text: String) -> String {
-    let said = text.trimmingCharacters(in: CharacterSet(charactersIn: ".!? "))
-    return said.count <= 90 ? "You said: \(said)." : "I heard you. I cannot do tasks yet."
   }
 
   nonisolated static func isStop(_ text: String) -> Bool {

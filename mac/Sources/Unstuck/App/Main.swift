@@ -11,7 +11,7 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   static func main() {
     let arguments = CommandLine.arguments
-    for (flag, check) in [("--check", Check.run), ("--ask", Check.ask), ("--task", Check.task), ("--wake", Check.wake)] {
+    for (flag, check) in [("--check", Check.run), ("--ask", Check.ask), ("--task", Check.task), ("--design", Check.design), ("--wake", Check.wake)] {
       if let at = arguments.firstIndex(of: flag), at + 1 < arguments.count {
         let value = arguments[at + 1]
         Task { exit(await check(value) ? 0 : 1) }
@@ -32,6 +32,7 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
     model.hideBar = { [unowned self] in bar.hide() }
     model.showSettings = { [unowned self] in openSettings(firstRun: false) }
     model.startHotkeys()
+    model.startFigma()
     makeStatusItem()
     makeMainMenu()
     let welcomed = UserDefaults.standard.bool(forKey: "welcomed")

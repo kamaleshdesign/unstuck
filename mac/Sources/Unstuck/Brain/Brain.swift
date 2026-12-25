@@ -15,6 +15,7 @@ enum Brain {
     \(tools.map { "  \($0.name): \($0.help)" }.joined(separator: "\n"))
 
     Rules:
+    - To design a poster or screen, use design. It asks for missing details itself. If only connect_figma is listed, use it alone first.
     - Do only what the task asks, with only the tools listed. If something cannot be done, say so in done.
     - STATE was just read from the Mac and is the truth. Never ask whether an app or project is open, or about anything STATE already says.
     - When the listed tools can do the task, do not ask anything first. Put all of them in actions at once, in the order the person said them.

@@ -64,6 +64,20 @@ struct SettingsView: View {
         note("For video editing you need DaVinci Resolve Studio. In Resolve, open Preferences, System, General, set \"External scripting using\" to Local, then open a project.")
       }
 
+      section("Figma") {
+        note("Once: in the Figma desktop app, choose Plugins, Development, Import plugin from manifest, and pick the file below. Then run Unstuck from that menu and type this code.")
+        HStack {
+          Text(model.pairingCode).font(.system(size: 18, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+            .accessibilityLabel("Pairing code \(model.pairingCode.map(String.init).joined(separator: " "))")
+          Spacer()
+          Button("Show the plugin file") {
+            if let file = Bundle.main.url(forResource: "manifest", withExtension: "json", subdirectory: "figma-plugin") {
+              NSWorkspace.shared.activateFileViewerSelecting([file])
+            }
+          }
+        }
+      }
+
       section("Start up") {
         Toggle("Open Unstuck when you log in", isOn: Binding(get: { atLogin }, set: { on in setAtLogin(on) }))
         if !loginNote.isEmpty { note(loginNote) }

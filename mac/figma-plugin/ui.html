@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { font: 13px/1.5 Inter, system-ui, sans-serif; color: #1d1d2f; margin: 16px; }
+  input { font: 18px ui-monospace, monospace; letter-spacing: 3px; width: 130px; padding: 4px 8px; border: 1px solid #a9b7f7; border-radius: 8px; }
+  button { font: inherit; font-weight: 600; background: #1d1d2f; color: #fff; border: 0; border-radius: 999px; padding: 7px 14px; margin-left: 6px; cursor: pointer; }
+  p { color: #55586f; }
+  #status { color: #1d1d2f; font-weight: 600; }
+</style>
+<p>Type the pairing code shown in Unstuck Settings.</p>
+<form id="form">
+  <input id="code" maxlength="6" autocomplete="off" aria-label="Pairing code">
+  <button>Connect</button>
+</form>
+<p id="status" role="status">Not connected.</p>
+<p>Keep this window open while you design.</p>
+<script>
+  const server = "http://localhost:4555";
+  const field = document.getElementById("code");
+  const status = document.getElementById("status");
+  let code = "";
+  let round = 0;
+  const waiting = {};
+
+  const tell = (message) => parent.postMessage({ pluginMessage: message }, "*");
+  const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  async function poll(mine) {
+    while (mine === round) {
+      try {
+        const answer = await fetch(server + "/next", { headers: { "X-Unstuck-Code": code } });
+        if (mine !== round) return;
+        if (answer.status === 403) { status.textContent = "That code is not right."; return; }
+        status.textContent = "Connected to Unstuck.";
+        if (answer.status !== 200) continue;
+        const job = await answer.json();
+        const result = await new Promise((done) => { waiting[job.id] = done; tell({ type: "job", job }); });
+        await fetch(server + "/result", { method: "POST", headers: { "X-Unstuck-Code": code, "Content-Type": "application/json" }, body: JSON.stringify(result) });
+      } catch (error) {
+        status.textContent = "Waiting for Unstuck to open.";
+        await pause(1500);
+      }
+    }
+  }
+
+  function connect() {
+    code = field.value.trim().toUpperCase();
+    if (code.length !== 6) return;
+    status.textContent = "Connecting.";
+    poll(++round);
+  }
+
+  document.getElementById("form").onsubmit = (event) => { event.preventDefault(); tell({ type: "save", code: field.value.trim().toUpperCase() }); connect(); };
+
+  onmessage = (event) => {
+    const message = event.data.pluginMessage;
+    if (!message) return;
+    if (message.type === "code") { field.value = message.code; connect(); }
+    if (message.type === "result" && waiting[message.id]) { waiting[message.id](message); delete waiting[message.id]; }
+  };
+  tell({ type: "load" });
+</script>

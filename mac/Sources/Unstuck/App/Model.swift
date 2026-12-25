@@ -43,6 +43,11 @@ final class Model: AgentUI {
   /// The present listening was started by voice.
   @ObservationIgnored private var woken = false
   @ObservationIgnored private let video = Video()
+  @ObservationIgnored private let canvas = Figma()
+  /// Everything the person has said for the present task.
+  @ObservationIgnored private var said = ""
+  var pairingCode: String { canvas.code }
+  func startFigma() { canvas.start() }
   @ObservationIgnored private var answering: (id: UUID, waiting: CheckedContinuation<String, Error>)?
   @ObservationIgnored private var answerTask: Task<Void, Never>?
   @ObservationIgnored private var turnOfTask = 0
@@ -386,16 +391,27 @@ final class Model: AgentUI {
     guard let key else { return showProblem("Add your Sarvam key in Settings first.") }
     set(.thinking, text)
     steps = []
+    said = text
     let apps = Apps.installed(), files = Video.files(for: text)
     let openApp = AppTools.open(apps) { [weak self] in self?.status($0) }
     video.progress = { [weak self] in self?.status($0) }
     video.announce = { [weak self] in try await self?.say($0) }
+    canvas.progress = { [weak self] in self?.status($0) }
+    canvas.announce = { [weak self] in try await self?.say($0) }
+    canvas.ask = { [weak self] question in
+      guard let self else { throw CancellationError() }
+      let answer = try await ask(question)
+      said += "\n" + answer
+      return answer
+    }
 
     let agent = Agent(
       ui: self,
-      world: { [video] in
+      world: { [video, canvas, weak self] in
         let resolve = await video.world(importable: files)
-        return ([openApp] + resolve.tools, resolve.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
+        let figma = await canvas.world(words: { self?.said ?? text }, key: key)
+        return ([openApp] + resolve.tools + figma.tools,
+                resolve.state + "\n" + figma.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in
         self?.status("Thinking about the next step")
@@ -512,6 +528,7 @@ final class Model: AgentUI {
     answerTask?.cancel()
     drop()
     video.stop()
+    canvas.server.abandon()
     level = 0
     microphone.close()
     if busy { phase = .idle }

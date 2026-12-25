@@ -99,6 +99,21 @@ enum Check {
     func ask(_ question: String) async throws -> String { print("Asks: \(question) -> no"); return "no" }
   }
 
+  /// Prints the design the model makes for a sentence, after the checks. Draws nothing.
+  static func design(_ words: String) async -> Bool {
+    guard let key = Keychain.readKey() else { print("No key is saved."); return false }
+    do {
+      let made = try await Designer.design(words + "\nDo not ask anything. Leave out whatever is missing.", key: key)
+      let (design, problems) = made.checked(words: words)
+      problems.forEach { print("Problem: \($0)") }
+      print(String(data: try JSONEncoder().encode(design.withoutBadText(words: words)), encoding: .utf8)!)
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   static func run(_ path: String) async -> Bool {
     guard let key = Keychain.readKey() else { print("No key is saved."); return false }
     guard let wav = try? Data(contentsOf: URL(fileURLWithPath: path)), let at = wav.range(of: Data("data".utf8)) else {

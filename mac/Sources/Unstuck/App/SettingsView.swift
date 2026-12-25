@@ -20,7 +20,7 @@ struct SettingsView: View {
       Text(firstRun ? "Say the task you keep avoiding" : "Unstuck settings")
         .font(Theme.serif(30))
       if firstRun {
-        Text("Unstuck starts it with you, by voice. It listens only while you hold the talk keys.")
+        Text("Unstuck starts it with you, by voice. Say \"Hey Unstuck\" and your task.")
           .foregroundStyle(Theme.soft)
       }
 
@@ -47,6 +47,11 @@ struct SettingsView: View {
           }
           note("Turn Unstuck on there.")
         }
+      }
+
+      section("Hands free") {
+        Toggle("Listen for \"Hey Unstuck\"", isOn: Binding(get: { model.handsFree }, set: { on in model.setHandsFree(on) }))
+        note("Say \"Hey Unstuck\" and your task, then stop talking. The microphone stays on while this is ticked. Those words are recognized on your Mac, and nothing goes to Sarvam until you have said them.")
       }
 
       section("Talk keys") {

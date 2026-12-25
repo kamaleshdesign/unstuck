@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import Carbon.HIToolbox
+import Speech
 import SwiftUI
 
 /// What Unstuck is doing right now, and the one place that changes it.
@@ -22,7 +23,7 @@ final class Model {
   private(set) var key: String?
   private(set) var loadingKey = true
 
-  static let hint = "Hold the talk keys and say the task you keep avoiding."
+  static let hint = "Say \"Hey Unstuck\" and the task you keep avoiding."
   /// Shorter holds than this count as a tap.
   static let tap = Duration.milliseconds(300)
   /// How long without a new word before a hands-free task is sent.
@@ -32,6 +33,12 @@ final class Model {
   @ObservationIgnored var showBar: (_ typing: Bool) -> Void = { _ in }
   @ObservationIgnored var hideBar: () -> Void = {}
   @ObservationIgnored var showSettings: () -> Void = {}
+
+  /// Waiting for "Hey Unstuck" without any key or click.
+  private(set) var handsFree = UserDefaults.standard.object(forKey: "handsFree") as? Bool ?? true
+  @ObservationIgnored private let ear = Ear()
+  /// The present listening was started by voice.
+  @ObservationIgnored private var woken = false
 
   @ObservationIgnored let hotkeys = Hotkeys()
   @ObservationIgnored private let microphone = Microphone()
@@ -124,6 +131,43 @@ final class Model {
     return true
   }
 
+  // MARK: Hands free
+
+  func startHandsFree() async {
+    ear.onWake = { [unowned self] in wake() }
+    ear.onProblem = { [unowned self] in showProblem($0) }
+    guard handsFree else { return }
+    _ = await AVCaptureDevice.requestAccess(for: .audio)
+    guard await OnDevice.allow() else {
+      return showProblem("Allow Speech Recognition for Unstuck in System Settings, Privacy and Security.")
+    }
+    arm()
+  }
+
+  func setHandsFree(_ on: Bool) {
+    handsFree = on
+    UserDefaults.standard.set(on, forKey: "handsFree")
+    log.notice("hands free set to \(on)")
+    if on { Task { await startHandsFree() } } else { ear.close() }
+  }
+
+  /// Waits for the phrase whenever Unstuck is not already listening to a task.
+  private func arm() {
+    guard handsFree, phase != .listening,
+          AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+          SFSpeechRecognizer.authorizationStatus() == .authorized else { return }
+    ear.wait()
+  }
+
+  private func wake() {
+    log.notice("heard Hey Unstuck")
+    halt()
+    guard key != nil else { return showProblem("Add your Sarvam key in Settings first.") }
+    NSSound(named: "Tink")?.play()
+    startListening(byVoice: true)
+    sendOnPause()
+  }
+
   // MARK: Talking
 
   /// The talk keys went down, or the microphone button was used.
@@ -131,7 +175,7 @@ final class Model {
     guard phase != .listening else { return }
     halt() // Silences speech at once.
     pressedAt = .now
-    guard let key else {
+    guard key != nil else {
       if loadingKey { return showProblem("macOS is asking about your key. Type your Mac password there and choose Always Allow.") }
       showProblem("Add your Sarvam key in Settings first.")
       return showSettings()
@@ -146,9 +190,15 @@ final class Model {
       return showSettings()
     }
 
+    startListening(byVoice: false)
+  }
+
+  private func startListening(byVoice: Bool) {
+    guard let key else { return }
+    woken = byVoice
     turn += 1
     let mine = turn
-    set(.listening, "Listening. Release the keys to send.")
+    set(.listening, byVoice ? "Listening. Just talk, I send it when you pause." : "Listening. Release the keys to send.")
     chunks = 0
     peak = 0
     wordsAt = nil
@@ -156,13 +206,15 @@ final class Model {
     showBar(false)
 
     let hearing = Saaras(key: key) { [weak self] words in
-      guard let self, self.turn == mine, !words.isEmpty else { return }
+      guard let self, self.turn == mine else { return }
+      // After waking, the first scraps may be the phrase itself: wait for what follows it.
+      let words = self.woken ? WakePhrase.after(words) ?? (words.split(separator: " ").count > 3 ? words : "") : words
+      guard !words.isEmpty else { return }
       if words != self.line { self.wordsAt = .now }
       self.line = words
     }
     self.hearing = hearing
-    microphone.start(
-      onAudio: { [weak self] pcm, level in
+    let onAudio: @Sendable (Data, Float) -> Void = { [weak self] pcm, level in
         hearing.send(pcm)
         Task { @MainActor in
           guard let self, self.turn == mine, self.phase == .listening else { return }
@@ -170,7 +222,11 @@ final class Model {
           self.chunks += 1
           self.peak = max(self.peak, level)
         }
-      },
+      }
+    // After waking, the microphone is already open and holds the start of the sentence.
+    if byVoice { return ear.forward(to: onAudio) }
+    microphone.start(
+      onAudio: onAudio,
       onFailure: { [weak self] in
         Task { @MainActor in
           guard let self, self.turn == mine else { return }
@@ -197,7 +253,9 @@ final class Model {
         await microphone.stop()
         log.notice("sent \(self.chunks) pieces of audio, loudest \(self.peak, format: .fixed(precision: 2))")
         if chunks == 0 { throw Sarvam.Failure("The microphone sent no sound. Check the input in System Settings, Sound.") }
-        let final = try await hearing.finish()
+        let heard = try await hearing.finish()
+        let final = woken ? WakePhrase.after(heard) ?? heard : heard
+        arm()
         log.notice("heard \(final.count) characters")
         try Task.checkCancellation()
         try await answer(final)
@@ -243,6 +301,8 @@ final class Model {
         }
         if wordsAt == nil && ContinuousClock.now - started > .seconds(10) {
           halt()
+          // Woken by mistake: go back to waiting without a fuss.
+          if woken { return close() }
           return showProblem("I did not hear any words. Check the microphone and try again.")
         }
         try? await Task.sleep(for: .milliseconds(100))
@@ -275,6 +335,7 @@ final class Model {
   private func answer(_ text: String) async throws {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     if text.isEmpty {
+      if woken { return close() }
       return showProblem("I did not hear any words. Try again.")
     }
     if Model.isStop(text) { return stopAll() }
@@ -371,6 +432,7 @@ final class Model {
 
   private func set(_ new: Phase, _ text: String) {
     phase = new
+    if new == .listening { if !woken { ear.close() } } else { arm() }
     line = text
     isProblem = false
     if busy { hotkeys.register(.escape, .escape) } else { hotkeys.unregister(.escape) }

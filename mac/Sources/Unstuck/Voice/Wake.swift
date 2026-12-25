@@ -1,0 +1,55 @@
+import AVFoundation
+import Speech
+import Synchronization
+
+/// The words "Hey Unstuck".
+enum WakePhrase {
+  private static let greetings: Set<String> = ["hey", "hay", "hi", "hello", "okay", "ok", "a", "he"]
+  /// What recognizers write for "Unstuck".
+  private static let names = [["unstuck"], ["unstack"], ["unstick"], ["unstock"], ["un", "stuck"], ["and", "stuck"], ["on", "stuck"]]
+
+  /// The words after the last "Hey Unstuck", or nil when it was not said.
+  static func after(_ text: String) -> String? {
+    let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+    let plain = words.map { $0.lowercased().filter(\.isLetter) }
+    var found: Int?
+    for i in plain.indices where greetings.contains(plain[i]) {
+      for name in names where plain.dropFirst(i + 1).starts(with: name) { found = i + 1 + name.count }
+    }
+    return found.map { words.dropFirst($0).joined(separator: " ") }
+  }
+}
+
+/// Speech recognition that stays on this Mac. Nothing heard here is sent anywhere.
+enum OnDevice {
+  static func recognizer() -> SFSpeechRecognizer? {
+    ["en-IN", "en-US"].lazy.compactMap { SFSpeechRecognizer(locale: Locale(identifier: $0)) }
+      .first { $0.supportsOnDeviceRecognition }
+  }
+
+  static func allow() async -> Bool {
+    await withCheckedContinuation { done in
+      SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0 == .authorized) }
+    }
+  }
+
+  static func request() -> SFSpeechAudioBufferRecognitionRequest {
+    let request = SFSpeechAudioBufferRecognitionRequest()
+    request.requiresOnDeviceRecognition = true
+    request.shouldReportPartialResults = true
+    request.contextualStrings = ["Unstuck", "Hey Unstuck"]
+    return request
+  }
+
+  /// 16 kHz mono 16-bit audio, as the recognizer takes it.
+  static func buffer(_ pcm: Data) -> AVAudioPCMBuffer? {
+    let count = AVAudioFrameCount(pcm.count / 2)
+    guard count > 0, let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1),
+          let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: count), let samples = out.floatChannelData?[0] else { return nil }
+    out.frameLength = count
+    pcm.withUnsafeBytes { raw in
+      for (i, sample) in raw.bindMemory(to: Int16.self).enumerated() { samples[i] = Float(sample) / 32768 }
+    }
+    return out
+  }
+}

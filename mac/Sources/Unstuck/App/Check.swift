@@ -1,4 +1,6 @@
 import Foundation
+import Speech
+import Synchronization
 import os
 
 let log = Logger(subsystem: "com.kamalesh.unstuck", category: "voice")
@@ -7,8 +9,33 @@ let log = Logger(subsystem: "com.kamalesh.unstuck", category: "voice")
 /// and prints what happened. It needs no microphone and never prints the key.
 ///
 /// `Unstuck --ask "open Figma"` prints what the brain would open, without opening it.
+///
+/// `Unstuck --wake speech.wav` prints what the on-device recognizer hears in it.
+/// Start it with `open`, so macOS asks Unstuck itself for permission.
 @MainActor
 enum Check {
+  static func wake(_ path: String) async -> Bool {
+    guard await OnDevice.allow() else { print("Speech recognition is not allowed."); return false }
+    guard let recognizer = OnDevice.recognizer(), let wav = try? Data(contentsOf: URL(fileURLWithPath: path)),
+          let at = wav.range(of: Data("data".utf8)), let audio = OnDevice.buffer(Data(wav[(at.upperBound + 4)...])) else {
+      print("No on-device recognizer, or not a WAV file."); return false
+    }
+    let request = OnDevice.request()
+    request.append(audio)
+    request.endAudio()
+    let text: String = await withCheckedContinuation { done in
+      let once = Once(done)
+      recognizer.recognitionTask(with: request) { result, error in
+        if let result, result.isFinal { once.finish(result.bestTranscription.formattedString) }
+        else if let error { once.finish("error: \(error.localizedDescription)") }
+      }
+    }
+    print("Recognizer: \(recognizer.locale.identifier)")
+    print("Heard: \(text)")
+    print("After the wake phrase: \(WakePhrase.after(text) ?? "(phrase not found)")")
+    return true
+  }
+
   static func ask(_ text: String) async -> Bool {
     guard let key = Keychain.readKey() else { print("No key is saved."); return false }
     do {
@@ -49,5 +76,14 @@ enum Check {
       print("Failed: \(error.localizedDescription)")
       return false
     }
+  }
+}
+
+/// Resumes a continuation one time only.
+private final class Once: Sendable {
+  private let waiting: Mutex<CheckedContinuation<String, Never>?>
+  init(_ continuation: CheckedContinuation<String, Never>) { waiting = Mutex(continuation) }
+  func finish(_ text: String) {
+    waiting.withLock { $0?.resume(returning: text); $0 = nil }
   }
 }

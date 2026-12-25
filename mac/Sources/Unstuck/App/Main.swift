@@ -11,7 +11,7 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   static func main() {
     let arguments = CommandLine.arguments
-    for (flag, check) in [("--check", Check.run), ("--ask", Check.ask)] {
+    for (flag, check) in [("--check", Check.run), ("--ask", Check.ask), ("--wake", Check.wake)] {
       if let at = arguments.firstIndex(of: flag), at + 1 < arguments.count {
         let value = arguments[at + 1]
         Task { exit(await check(value) ? 0 : 1) }
@@ -39,6 +39,7 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
     Task {
       await model.loadKey()
       if model.key == nil || !welcomed { openSettings(firstRun: true) }
+      await model.startHandsFree()
     }
   }
 
@@ -57,6 +58,9 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
     menu.addItem(item("Talk", #selector(talk)))
     menu.addItem(item("Type a task", #selector(type)))
     menu.addItem(item("Stop", #selector(stop)))
+    let listen = item("Listen for \"Hey Unstuck\"", #selector(toggleHandsFree))
+    listen.state = model.handsFree ? .on : .off
+    menu.addItem(listen)
     menu.addItem(.separator())
     menu.addItem(item("Settings", #selector(openSettingsFromMenu), ","))
     menu.addItem(.separator())
@@ -110,6 +114,10 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
     model.pauseShortcut(false)
   }
 
+  @objc private func toggleHandsFree(_ sender: NSMenuItem) {
+    model.setHandsFree(!model.handsFree)
+    sender.state = model.handsFree ? .on : .off
+  }
   @objc private func talk() { model.micButton() }
   @objc private func type() { model.beginTyping() }
   @objc private func stop() { model.stopAll() }

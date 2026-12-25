@@ -81,7 +81,7 @@ This is the product. It has to feel instant.
 - Pressing the hotkey while Unstuck speaks silences it immediately.
 - Yes and no questions can be answered by voice, by Return and Esc, or by click.
 - Speak one short sentence at a time. Show details on screen instead of reading them out.
-- Unstuck never listens unless the key is held or it has just asked a question. Show a clear orange microphone while it listens. No wake word for now.
+- Hands free (asked for by the user on 26 Dec): saying "Hey Unstuck" starts a task, and a pause sends it. It is on by default and can be switched off in Settings and the menu. The phrase is recognized on the Mac with Apple's Speech framework (`requiresOnDeviceRecognition`). Nothing goes to Sarvam before the phrase. Show a clear orange microphone while a task is being heard.
 - Everything must also work with VoiceOver and the keyboard alone.
 
 ### Sarvam calls

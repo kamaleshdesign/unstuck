@@ -1,6 +1,6 @@
 # Unstuck for Mac
 
-Hold ⌃⌥Space, say the task you keep avoiding, and let go. Work in progress: today it shows your words as you speak and says them back.
+Say "Hey Unstuck" and the task you keep avoiding, or hold ⌃⌥Space and let go when done. Work in progress: today it shows your words as you speak and says them back.
 
 ## Build it
 
@@ -17,6 +17,8 @@ scripts/build.sh       # builds, signs and installs /Applications/Unstuck.app
 ```bash
 scripts/test.sh        # unit tests
 ```
+
+"Hey Unstuck" is recognized on your Mac. The microphone stays on while it is enabled, and you can switch it off in Settings.
 
 Paste your Sarvam API key into Settings. It is kept in the macOS Keychain.
 

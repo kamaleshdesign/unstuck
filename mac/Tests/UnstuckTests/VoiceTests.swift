@@ -68,6 +68,20 @@ import Testing
   #expect(!Menus.canMakeNew(in: "DaVinci Resolve"))
 }
 
+@Test func wakesOnlyWhenCalled() {
+  #expect(WakePhrase.after("Hey Unstuck open Notes") == "open Notes")
+  #expect(WakePhrase.after("so then. Okay, Unstuck. Stop.") == "Stop.")
+  #expect(WakePhrase.after("hey and stuck") == "")
+  #expect(WakePhrase.after("I feel unstuck today") == nil)
+  #expect(WakePhrase.after("hey open notes") == nil)
+}
+
+@Test func givesTheRecognizerTheSameAudio() {
+  let buffer = OnDevice.buffer(Data([0x00, 0x40, 0x00, 0xC0]))!
+  #expect(buffer.frameLength == 2)
+  #expect(buffer.floatChannelData![0][0] == 0.5 && buffer.floatChannelData![0][1] == -0.5)
+}
+
 @Test func hearsStop() {
   #expect(Model.isStop("Stop."))
   #expect(!Model.isStop("Stop the render after this"))

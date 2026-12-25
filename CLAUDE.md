@@ -223,7 +223,8 @@ By the end of each day the app must run. Do not leave it broken overnight.
 
 ## Website rules
 
-- The browser demo finds controls by label. If you rename a label in `components/Desk.tsx`, change it in `lib/prompt.ts`, `lib/demo.ts` and `scripts/mock-sarvam.mjs` too.
+- Sarvam-105B never picks fields or ids. It picks a tool, then returns the whole result as JSON (`lib/prompt.ts`). `lib/compose.ts` checks it and puts it into fields by label. Real tests showed the model gets lost when it has to fill fields one by one. Do the same in the Mac app: ask for a full result, let code do the placing.
+- If you rename a label in `components/Desk.tsx`, change it in `lib/compose.ts` and `lib/demo.ts` too.
 - Fields that can leave the desk carry `data-out`, so the yes card shows them. Never weaken `lib/safety.ts`.
 - Never call Sarvam from the browser. The key stays on the server.
 

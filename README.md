@@ -19,7 +19,7 @@ You speak or type. A pointer moves across the desk while the work happens. Each 
 | Product | Job | Code |
 | --- | --- | --- |
 | Saaras v4 | Turns your voice into the task and your answers | `lib/sarvam.ts` `transcribe` |
-| Sarvam-105B | Reads the desk's controls and picks the next actions as strict JSON | `lib/prompt.ts`, `lib/sarvam.ts` `decide` |
+| Sarvam-105B | Picks the tool, then writes the reply, plan or comparison as strict JSON that code checks | `lib/prompt.ts`, `lib/compose.ts`, `lib/sarvam.ts` `decide` |
 | Bulbul v4 Flash | Speaks questions, permission requests and results | `lib/sarvam.ts` `speech` |
 
 ## Run it

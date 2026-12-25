@@ -50,19 +50,20 @@ export async function speech(key: string, text: string): Promise<Buffer> {
 }
 
 /** Sarvam-105B: JSON that follows the schema and passes `usable`. */
-export async function decide(key: string, system: string, user: string, schema: object, usable: (a: any) => boolean): Promise<any> {
+export async function decide<T>(key: string, ask: { name: string; system: string; schema: object }, user: string, usable: (a: any) => T | null): Promise<T> {
   // Thinking shares the token budget with the answer, so the second try turns it off.
   for (const reasoning_effort of ["low", null]) {
     const out = await call(key, "/v2/chat/completions", {
       model: "sarvam-105b",
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
-      temperature: 0.1, max_tokens: 4000, reasoning_effort,
-      response_format: { type: "json_schema", json_schema: { name: "next_move", schema, strict: true } },
+      messages: [{ role: "system", content: ask.system }, { role: "user", content: user }],
+      temperature: 0.2, max_tokens: 4000, reasoning_effort,
+      response_format: { type: "json_schema", json_schema: { name: ask.name, schema: ask.schema, strict: true } },
     });
     try {
-      const answer = JSON.parse(out.choices?.[0]?.message?.content ?? "");
-      if (usable(answer)) return answer;
+      const answer = usable(JSON.parse(out.choices?.[0]?.message?.content ?? ""));
+      if (answer) return answer;
     } catch { /* cut-off answer: try again */ }
+    console.warn("Sarvam answer not usable:", ask.name, out.choices?.[0]?.finish_reason); // Never the person's text.
   }
   throw new SarvamError(502, "I could not work out the next step. Try saying the task another way.");
 }

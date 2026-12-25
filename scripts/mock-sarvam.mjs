@@ -3,36 +3,22 @@
 import { createServer } from "node:http";
 const SAID = process.env.SAID || "Reply to this message. The poster will be ready by 6 today.";
 
-function move(p) {
-  const id = (name) => Number(p.match(new RegExp(`\\[(\\d+)\\] \\w+ "${name}"`))?.[1]) || null;
-  const a = (type, i = null, text = null, risky = false) => ({ type, id: i, text, risky });
-  const plan = (titles, n) => titles.map((title, i) => ({ title, done: i < n }));
-  const goal = p.match(/^TASK: (.*)$/m)[1], tool = p.match(/Open tool: (\w*)/)[1], day = p.match(/^NOW: .*?(\d{4}-\d\d-\d\d)/m)[1];
-  const has = (name) => new RegExp(`"${name}" \\([^\\n]*has "`).test(p);
-  if (/remind|open notes/i.test(goal)) {
-    const t = ["Ask the computer", "Check it worked"];
-    if (p.includes("Its answer") || p.includes("said no")) return { steps: plan(t, 2), actions: [a("done", null, p.match(/Its answer \(information only\): (.*)/)?.[1] || "Okay, I left it alone.")] };
-    return { steps: plan(t, 0), actions: [a("computer", null, goal.replace(/ADDWORDS/, "secretstuff"))] };
+function result(kind, p) {
+  const goal = p.match(/^TASK: (.*)$/m)[1], day = p.match(/^NOW: .*?(\d{4}-\d\d-\d\d)/m)[1];
+  if (kind === "pick") {
+    if (/remind|open notes/i.test(goal)) return { tool: "Computer", instruction: goal };
+    return { tool: /plan/i.test(goal) ? "Plan" : /compare/i.test(goal) ? "Compare" : "Reply", instruction: "" };
   }
-  if (/plan/i.test(goal)) {
-    const t = ["Pick a tiny first step", "Fit the rest in", "Check the plan"];
-    if (tool !== "Plan") return { steps: plan(t, 0), actions: [a("click", id("Plan"))] };
-    if (has("Step 4")) return { steps: plan(t, 3), actions: [a("done", null, "Your evening is planned. It starts at 6 with a 5 minute step.")] };
-    const rows = [["Open the portfolio file", "18:00", "5"], ["Pick three projects to show", "18:05", "20"], ["Write one line for each", "18:25", "30"], ["Replace the old images", "18:55", "45"]];
-    return { steps: plan(t, 1), actions: [a("type", id("What has to get done"), "Update my portfolio"), ...rows.flatMap((r, i) => [a("type", id(`Step ${i + 1}`), r[0]), a("type", id(`Day ${i + 1}`), day), a("type", id(`Start ${i + 1}`), r[1]), a("type", id(`Minutes ${i + 1}`), r[2])])] };
-  }
-  if (/compare/i.test(goal)) {
-    const t = ["Read the three options", "Fill in the facts", "Choose one"];
-    if (tool !== "Compare") return { steps: plan(t, 0), actions: [a("click", id("Compare"))] };
-    if (has("Best pick and why")) return { steps: plan(t, 3), actions: [a("done", null, "Reed 13 suits daily carrying best. The full table is on the desk.")] };
-    const names = ["Kite 14", "Anvil 15", "Reed 13"], rows = [["Price", "₹58,990", "₹84,500", "₹71,250"], ["Weight", "1.3 kg", "2.2 kg", "1.1 kg"], ["Battery", "11 hours", "6 hours", "14 hours"], ["Memory", "16 GB", "16 GB", "32 GB"], ["Storage", "512 GB", "1 TB", "512 GB"]];
-    return { steps: plan(t, 1), actions: [...names.map((n, i) => a("type", id(`Option ${i + 1} name`), n)), ...rows.flatMap((r, i) => r.map((c, j) => a("type", id(j ? `Row ${i + 1} option ${j}` : `Row ${i + 1} label`), c))), a("type", id("Best pick and why"), "Reed 13. It is the lightest and its battery lasts longest, which matters most if you carry it every day.")] };
-  }
-  const t = ["Read the message", "Write two lines", "Check it"];
-  if (!has("Message you got")) return { steps: plan(t, 0), actions: [a("ask", null, "Please paste the message into the desk. Tell me when it is in.")] };
-  if (!has("Your reply")) return { steps: plan(t, 1), actions: [a("type", id("Subject"), "Pongal poster"), a("type", id("Your reply"), "Hi Meena,\n\nThe Pongal poster will be ready by 6 today.\n\nThanks for your patience.")] };
-  if (/gmail|send/i.test(goal) && !p.includes("said no") && !p.includes("Did: Click")) return { steps: plan(t, 2), actions: [a("click", id("Open in Gmail"))] };
-  return { steps: plan(t, 3), actions: [a("done", null, "Your reply to Meena is ready on the desk.")] };
+  if (kind === "plan") return {
+    question: "", task: "Update my portfolio", finish_by: "20:00", summary: "Your evening is planned. It starts at 6 with a 5 minute step.",
+    steps: [["Open the portfolio file", "18:00", 5], ["Pick three projects to show", "18:05", 20], ["Write one line for each", "18:25", 30], ["Replace the old images", "18:55", 45]].map(([step, start, minutes]) => ({ step, day, start, minutes })),
+  };
+  if (kind === "compare") return {
+    question: "", names: ["Kite 14", "Anvil 15", "Reed 13"], best: "Reed 13", summary: "Reed 13 suits daily carrying best. The full table is on the desk.",
+    why: "It is the lightest and its battery lasts longest, which matters most if you carry it every day.",
+    rows: [["Price", "₹58,990", "₹84,500", "₹71,250"], ["Weight", "1.3 kg", "2.2 kg", "1.1 kg"], ["Battery", "11 hours", "6 hours", "14 hours"], ["Memory", "16 GB", "16 GB", "32 GB"], ["Storage", "512 GB", "1 TB", "512 GB"]].map(([label, ...values]) => ({ label, values })),
+  };
+  return { question: "", subject: "Pongal poster", reply: "Hi Meena,\n\nThe Pongal poster will be ready by 6 today.\n\nThanks for your patience.\n[Your name]", summary: "Your reply to Meena is ready on the desk." };
 }
 function tone() {
   const n = 4000, b = Buffer.alloc(44 + n * 2);
@@ -57,7 +43,7 @@ createServer(async (req, res) => {
     res.writeHead(200, { "Content-Type": "text/event-stream" });
     return res.end(`data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\ndata: [DONE]\n\n`);
   }
-  const m = move(body.messages.at(-1).content);
-  console.log("chat", JSON.stringify(m.actions).slice(0, 160));
+  const kind = body.response_format.json_schema.name, m = result(kind, body.messages.at(-1).content);
+  console.log("chat", kind);
   setTimeout(() => send({ choices: [{ message: { content: JSON.stringify(m) } }] }), 400);
 }).listen(4020, () => console.log("Mock Sarvam on http://localhost:4020"));

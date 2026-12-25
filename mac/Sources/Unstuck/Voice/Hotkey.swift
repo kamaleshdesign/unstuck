@@ -46,7 +46,7 @@ final class Hotkeys {
       EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
       EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased)),
     ]
-    InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
+    let installed = InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
       var id = EventHotKeyID()
       GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                         nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
@@ -61,6 +61,7 @@ final class Hotkeys {
       }
       return noErr
     }, events.count, &events, Unmanaged.passUnretained(self).toOpaque(), nil)
+    log.notice("hotkey handler installed, status \(installed)")
   }
 
   /// False when another app already owns the keys.
@@ -72,6 +73,7 @@ final class Hotkeys {
                                      EventHotKeyID(signature: OSType(0x554E_5354), id: id.rawValue),
                                      GetApplicationEventTarget(), 0, &ref)
     if let ref, status == noErr { registered[id] = ref }
+    if id == .talk || status != noErr { log.notice("registered \(shortcut.label, privacy: .public), status \(status)") }
     return status == noErr
   }
 

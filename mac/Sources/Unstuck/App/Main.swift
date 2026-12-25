@@ -104,7 +104,11 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
     settings?.makeKeyAndOrderFront(nil)
   }
 
-  func windowWillClose(_ notification: Notification) { settings = nil }
+  func windowWillClose(_ notification: Notification) {
+    settings = nil
+    // Closing while new keys were being recorded must not leave the talk keys off.
+    model.pauseShortcut(false)
+  }
 
   @objc private func talk() { model.micButton() }
   @objc private func type() { model.beginTyping() }

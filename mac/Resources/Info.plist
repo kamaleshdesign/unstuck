@@ -11,7 +11,7 @@
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>15.0</string>
   <key>LSUIElement</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Unstuck listens only while you hold the talk keys, so you can say your task.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Unstuck uses the microphone to hear your task when you hold the talk keys, and, while "Hey Unstuck" is switched on, to listen for that phrase on your Mac.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Unstuck listens for "Hey Unstuck" on your Mac, so you can start a task without touching anything.</string>
   <key>NSAppleEventsUsageDescription</key><string>Unstuck asks other apps to open and act only when you give it a task.</string>
 </dict>

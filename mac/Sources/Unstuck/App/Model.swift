@@ -25,6 +25,8 @@ final class Model {
   static let hint = "Hold the talk keys and say the task you keep avoiding."
   /// Shorter holds than this count as a tap.
   static let tap = Duration.milliseconds(300)
+  /// How long without a new word before a hands-free task is sent.
+  static let pause = Duration.milliseconds(1800)
 
   @ObservationIgnored var showBar: (_ typing: Bool) -> Void = { _ in }
   @ObservationIgnored var hideBar: () -> Void = {}
@@ -41,6 +43,8 @@ final class Model {
   /// Counts utterances, so late audio from an old one is ignored.
   @ObservationIgnored private var turn = 0
   @ObservationIgnored private var chunks = 0
+  /// When the words last changed.
+  @ObservationIgnored private var wordsAt: ContinuousClock.Instant?
   @ObservationIgnored private var peak: Float = 0
 
   var busy: Bool { phase == .listening || phase == .thinking || phase == .speaking }
@@ -145,11 +149,13 @@ final class Model {
     set(.listening, "Listening. Release the keys to send.")
     chunks = 0
     peak = 0
+    wordsAt = nil
     loops = [Loop(id: mine, done: false)]
     showBar(false)
 
     let hearing = Saaras(key: key) { [weak self] words in
       guard let self, self.turn == mine, !words.isEmpty else { return }
+      if words != self.line { self.wordsAt = .now }
       self.line = words
     }
     self.hearing = hearing
@@ -209,7 +215,30 @@ final class Model {
     } else {
       log.notice("mic button, listen")
       press()
-      if phase == .listening { line = "Listening. Click the microphone to send." }
+      if phase == .listening {
+        line = "Listening. Just talk, I send it when you pause."
+        sendOnPause()
+      }
+    }
+  }
+
+  /// With no keys to let go of, a pause in the words is the signal to send.
+  private func sendOnPause() {
+    let mine = turn
+    let started = ContinuousClock.now
+    Task {
+      while turn == mine, phase == .listening {
+        if let last = wordsAt, ContinuousClock.now - last > Model.pause {
+          log.notice("pause, send")
+          pressedAt = .now - Model.tap
+          return release()
+        }
+        if wordsAt == nil && ContinuousClock.now - started > .seconds(10) {
+          halt()
+          return showProblem("I did not hear any words. Check the microphone and try again.")
+        }
+        try? await Task.sleep(for: .milliseconds(100))
+      }
     }
   }
 
@@ -273,7 +302,7 @@ final class Model {
 
   /// Everything halts at once: listening, speech and any running work.
   func stopAll() {
-    log.notice("stopped")
+    log.notice("stopped, after \(self.chunks) pieces of audio, loudest \(self.peak, format: .fixed(precision: 2)), words shown \(self.wordsAt != nil)")
     halt()
     set(.idle, "Stopped.")
     hideSoon()

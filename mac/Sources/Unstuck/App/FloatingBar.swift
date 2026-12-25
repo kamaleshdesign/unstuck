@@ -76,7 +76,7 @@ struct BarView: View {
         ThreadView(loops: model.loops, busy: model.busy, level: model.level, paused: !model.barVisible)
           .frame(height: 46)
         if model.phase == .typing {
-          TextField("Type your task", text: $model.typed)
+          TextField("Type a task and press Return, or hold the keys to talk", text: $model.typed)
             .textFieldStyle(.plain)
             .font(Theme.sans(15))
             .focused($typing)

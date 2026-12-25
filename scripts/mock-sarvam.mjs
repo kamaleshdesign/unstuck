@@ -12,7 +12,7 @@ function result(kind, p) {
   }
   if (kind === "plan") return {
     question: "", task: "Update my portfolio", finish_by: "20:00", summary: "Your evening is planned. It starts at 6 with a 5 minute step.",
-    start: "18:00", ...number([["Open the portfolio file", "18:00", 5], ["Pick three projects to show", "18:05", 20], ["Write one line for each", "18:25", 30], ["Replace the old images", "18:55", 45]].map(([step, , minutes]) => ({ step, day, minutes }))),
+    start: "18:00", ...number([["Open the portfolio file", "18:00", 5], ["Pick three projects to show", "18:05", 20], ["Write one line for each", "18:25", 30], ["Replace the old images", "18:55", 45]].map(([step, , minutes]) => ({ step: `${step} | ${minutes}` }))),
   };
   if (kind === "compare") return {
     question: "", name_1: "Kite 14", name_2: "Anvil 15", name_3: "Reed 13", best: "Reed 13", summary: "Reed 13 suits daily carrying best. The full table is on the desk.",

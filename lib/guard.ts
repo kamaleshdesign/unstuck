@@ -23,5 +23,5 @@ export function keyFor(req: Request): string {
 export function failed(e: unknown) {
   if (!(e instanceof SarvamError)) console.error(e);
   const known = e instanceof SarvamError;
-  return Response.json({ error: known ? e.message : "Something went wrong. Try again." }, { status: known && e.status >= 400 ? e.status : 500 });
+  return Response.json({ error: known ? e.message : "Something went wrong. Try again.", detail: known ? e.detail : undefined }, { status: known && e.status >= 400 ? e.status : 500 });
 }

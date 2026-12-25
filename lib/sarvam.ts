@@ -1,5 +1,5 @@
 export class SarvamError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(public status: number, message: string, public detail?: string) { super(message); }
 }
 
 const MESSAGES: Record<number, string> = {
@@ -52,6 +52,7 @@ export async function speech(key: string, text: string): Promise<Buffer> {
 /** Sarvam-105B: JSON that follows the schema and passes `usable`. */
 export async function decide<T>(key: string, ask: { name: string; system: string; schema: object }, user: string, usable: (a: any) => T | null): Promise<T> {
   let nudge = "";
+  const tries: string[] = []; // Field names and sizes only, never the person's text.
   // Thinking shares the token budget with the answer, so the last try turns it off.
   for (const reasoning_effort of ["low", "low", null]) {
     const out = await call(key, "/v2/chat/completions", {
@@ -68,7 +69,8 @@ export async function decide<T>(key: string, ask: { name: string; system: string
     } catch { /* cut-off answer: try again */ }
     const empty = answer && typeof answer === "object" ? Object.keys(answer).filter((k) => k !== "question" && !answer[k]) : [];
     nudge = `\n\nYour last answer could not be used.${empty.length ? ` These were empty: ${empty.join(", ")}.` : ""} Write the full result now.`;
-    console.warn("Sarvam answer not usable:", ask.name, out.choices?.[0]?.finish_reason, out.usage?.completion_tokens, empty.join(",")); // Field names only, never the person's text.
+    tries.push(`${ask.name} ${out.choices?.[0]?.finish_reason} ${out.usage?.completion_tokens ?? "?"} tokens, empty: ${empty.join(" ") || "none"}`);
   }
-  throw new SarvamError(502, "I could not work out the next step. Try saying the task another way.");
+  console.warn("Sarvam answers not usable:", tries);
+  throw new SarvamError(502, "I could not work out the next step. Try saying the task another way.", tries.join(" / "));
 }

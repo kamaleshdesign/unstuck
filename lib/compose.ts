@@ -18,22 +18,46 @@ export function reply(a: any, got = ""): Out | null {
   return !text ? null : [{ label: "Subject", text: clean(a.subject, 120).replace(/\[[^\]\n]{1,40}\]/g, "").trim() }, { label: "Your reply", text }];
 }
 
-/** Steps run one after another, the first is tiny, and they fit before the end time. */
-export function plan(a: any, now: string): Out | null {
+/** Times the person said out loud. These win over the model, which sometimes gets them wrong. */
+export function saidTimes(said: string, nowMin: number): { from?: number; to?: number; spare?: number } {
+  const t = said.toLowerCase(), late = /\b(evening|tonight|afternoon|night)\b/.test(t), early = /\bmorning\b/.test(t);
+  const at = (h: string, m: string | undefined, half: string | undefined, other?: string) => {
+    let n = Number(h) * 60 + Number(m?.slice(1) ?? 0);
+    if (Number(h) > 23) return undefined;
+    const ap = half ?? other;
+    if (ap) return Number(h) > 12 ? n : (n % 720) + (ap.startsWith("p") ? 720 : 0);
+    if (Number(h) > 12 || early) return n;
+    if (late || n < nowMin) n = (n % 720) + 720;
+    return n;
+  };
+  const clock = "(\\d{1,2})(:\\d\\d)?\\s*([ap])?\\.?(?:m\\b\\.?)?";
+  const range = new RegExp(`\\b(from|between|free|at)?\\s*${clock}\\s*(?:to|-|–|and|until|till)\\s*${clock}`).exec(t);
+  if (range && (range[1] || range[3] || range[4] || range[6] || range[7])) {
+    const from = at(range[2], range[3], range[4], range[7]), to = at(range[5], range[6], range[7], range[4]);
+    if (from !== undefined && to !== undefined && to > from) return { from, to };
+  }
+  const one = new RegExp(`\\b(?:at|from|after)\\s+${clock}(?!\\s*(?:minutes|mins|hours|%))`).exec(t), by = new RegExp(`\\b(?:by|before|until|till)\\s+${clock}\\b`).exec(t);
+  const span = /\b(\d{1,3}|an?|half an)\s*(minutes?|mins?|hours?|hrs?)\b/.exec(t);
+  const spare = span ? (span[1] === "half an" ? 30 : (Number(span[1]) || 1) * (span[2].startsWith("h") ? 60 : 1)) : undefined;
+  return { from: one ? at(one[1], one[2], one[3]) : undefined, to: by ? at(by[1], by[2], by[3]) : undefined, spare };
+}
+
+/** Steps run one after another, the first is tiny, and they fit in the time the person has. */
+export function plan(a: any, now: string, words = ""): Out | null {
   const [, today, clock] = /(\d{4}-\d\d-\d\d) (\d\d:\d\d)/.exec(now) ?? [];
   if (!today) return null;
-  const nowMin = toMin(clock)!, soon = Math.min(Math.ceil((nowMin + 1) / 15) * 15, 1435);
-  const given = toMin(clean(a.start, 5));
-  const steps = [1, 2, 3, 4, 5].map((i) => ({
-    step: clean(a[`step_${i}`], 90), day: /^\d{4}-\d\d-\d\d$/.test(a[`day_${i}`]) && a[`day_${i}`] >= today ? a[`day_${i}`] as string : today,
-    start: 0, minutes: Math.min(Math.max(Math.round(Number(a[`minutes_${i}`])) || 15, 1), 240),
-  })).filter((s) => s.step);
+  const nowMin = toMin(clock)!, soon = Math.min(Math.ceil((nowMin + 1) / 5) * 5, 1435), heard = saidTimes(words, nowMin);
+  const realDay = (d = "") => /^\d{4}-\d\d-\d\d$/.test(d) && d >= today && new Date(`${d}T00:00Z`).toJSON()?.slice(0, 10) === d;
+  const steps = [1, 2, 3, 4, 5].map((i) => {
+    const [step = "", minutes, day] = clean(a[`step_${i}`], 160).split("|").map((x) => x.trim());
+    return { step: step.replace(/[.]$/, "").slice(0, 90), day: realDay(day) ? day : today, start: 0, minutes: Math.min(Math.max(parseInt(minutes ?? "") || 15, 1), 240) };
+  }).filter((s) => s.step);
   if (steps.length < 2) return null;
   steps[0].minutes = Math.min(steps[0].minutes, 5);
 
-  // An end time only counts when it leaves room for real work.
-  const first = given ?? soon, spare = Math.round(Number(a.minutes_free)) || 0, by = toMin(clean(a.finish_by, 5)) ?? (spare > 0 ? first + spare : null);
-  const end = by && by >= first + 15 ? by : null;
+  const modelStart = toMin(clean(a.start, 5)), given = heard.from ?? (heard.spare && !/evening|tomorrow|tonight|afternoon|morning/i.test(words) ? null : modelStart);
+  const first = given ?? soon, by = heard.to ?? (heard.spare ? first + heard.spare : toMin(clean(a.finish_by, 5)));
+  const end = by && by >= first + 15 ? by : null; // An end time only counts when it leaves room for real work.
   const oneDay = steps.every((s) => s.day === steps[0].day);
   if (oneDay && end) {
     // Too long for the time they have: shorten the later steps evenly, in fives.
@@ -43,7 +67,7 @@ export function plan(a: any, now: string): Out | null {
   let day = "", free = 0;
   for (const s of steps) {
     if (s.day < day) s.day = day;
-    if (s.day !== day) { day = s.day; free = given ?? (day === today ? soon : 540); }
+    if (s.day !== day) { day = s.day; free = day === today ? first : heard.from ?? (given && given >= 420 ? given : 540); }
     s.start = free;
     free = s.start + s.minutes;
   }

@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     const result = await decide(key, FILL[tool], user, (a) => {
       const question = s(a?.question, 200).trim();
       if (question && asked < 2) return { question, out: null, said: "" };
-      const out = tool === "Reply" ? reply(a, value("Message you got")) : tool === "Plan" ? plan(a, now) : compare(a, source);
+      const out = tool === "Reply" ? reply(a, value("Message you got")) : tool === "Plan" ? plan(a, now, said) : compare(a, source);
       return out && { question: "", out, said: s(a.summary, 240).trim() };
     });
     if (!result.out) return send(tool, 0, act("ask", null, result.question));

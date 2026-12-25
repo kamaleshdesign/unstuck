@@ -36,16 +36,14 @@ ${ALWAYS}`,
   },
   Plan: {
     name: "plan",
-    schema: obj({ question: str, task: str, start: str, finish_by: str, minutes_free: { type: "integer" }, ...each(5, "step"), ...each(5, "minutes", { type: "integer" }), ...each(5, "day") }),
+    schema: obj({ question: str, task: str, ...each(5, "step"), start: str, finish_by: str }),
     system: `You turn a task that a person keeps avoiding into a small plan they can start.
-task: what has to get done, under 8 words.
-step_1 to step_5: the steps in order. Fill at least four. Each is one concrete action of 3 to 8 words that starts with a verb. step_1 is so easy that nobody would refuse it, such as "Open the portfolio file".
-minutes_1 to minutes_5: whole numbers. minutes_1 is 5 or less. The others are honest guesses, usually 10 to 40.
-day_1 to day_5: YYYY-MM-DD. Use the same day unless the task clearly needs several days.
-start: HH:MM in 24-hour time, when step_1 begins. Work it out from NOW. "6 to 8 this evening" starts at 18:00. If no time is given, leave it empty.
-Leave a step and its day empty and its minutes 0 when it is not needed.
-finish_by: HH:MM if the person gave an end time or deadline for the day, otherwise empty.
-minutes_free: how many minutes they said they have, such as 40. Otherwise 0.
+task: what has to get done, under 8 words, without the time.
+step_1 to step_5: the steps in order, at least four. Write the action, then |, then the minutes it takes. The action is concrete, 3 to 8 words, and starts with a verb. For example: "Open the portfolio file | 5".
+step_1 is so easy that nobody would refuse it and takes 5 minutes or less. The others usually take 10 to 40. If the person said how much time they have, all steps together must fit in it.
+Only when the plan needs several days, add the day as a third part: "Practise ten problems | 40 | 2026-12-31".
+start: when step_1 begins, HH:MM in 24-hour time, worked out from NOW. "6 this evening" is 18:00. If no time was given, leave it empty.
+finish_by: HH:MM if the person gave an end time or deadline, otherwise empty.
 ${ALWAYS}`,
   },
   Compare: {

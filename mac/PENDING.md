@@ -1,6 +1,20 @@
 # Pending
 
-Saved on 26 Dec, during milestone 3.
+Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
+
+## Before submitting, in this order
+1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
+2. Export: the yes card, No and then Yes
+3. Figma: import the plugin, pair it, and draw demo sentence 2 in a "Unstuck Test" file
+4. Demo sentence 3, "I have been avoiding my portfolio. Help me start." Never tried
+5. New DMG and release with the latest fixes, then try it on a second Mac
+6. Demo video
+7. Two social posts, the feedback form, the link on Discord
+
+## Not built
+- Reminders and calendar events
+- Opening files and websites
+- Buttons on web pages
 
 ## Works
 - Signed app in /Applications, menu bar icon, floating bar
@@ -41,7 +55,6 @@ Saved on 26 Dec, during milestone 3.
 
 ## To look at
 - Short clicked-microphone tries came back with no words. Very quiet speech is understood in a test, so the likely cause was a second click before talking. A second click with no words yet now keeps listening. Confirmed by voice on 26 Dec.
-- No remote yet. Before the first push, decide which email the public commits show.
 
 ## Milestone 3, to test with the user
 - Import the plugin in Figma desktop, type the pairing code, check it shows Connected

@@ -16,6 +16,7 @@ import Testing
   let items = URLComponents(url: Saaras.query(Saaras.socketURL), resolvingAgainstBaseURL: false)!.queryItems!
   let q = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.value ?? "") })
   #expect(q["model"] == "saaras:v4")
+  #expect(q["language_code"] == "auto" && q["mode"] == "translate")
   #expect(q["endpointing"] == "manual")
   #expect(q["sample_rate"] == "16000")
   #expect(q["keyterms"]!.hasPrefix("[\""))
@@ -34,6 +35,35 @@ import Testing
   #expect(body["model"] as? String == "bulbul:v4-flash")
   #expect(body["speaker"] as? String == "simran_en_customer")
   #expect(body["language_code"] as? String == "en-IN")
+}
+
+@Test func keepsTheLanguageSaarasHeard() {
+  #expect(Saaras.read(#"{"event":"transcript.final","text":"Open notes.","language":"ta-IN"}"#) == .final("Open notes.", language: "ta-IN"))
+}
+
+@Test func repliesInTheSpokenLanguageOrEnglish() {
+  for code in ["ta-IN", "ml-IN", "hi-IN"] {
+    #expect(Language.reply(to: code) == code)
+    let body = Bulbul.body("x", language: code)
+    #expect(body["language_code"] as? String == code)
+    #expect((body["speaker"] as! String).contains("_\(code.prefix(2))_"))
+    #expect(Language.replySpeaker(code) != Language.otherSpeaker(code))
+  }
+  #expect(Language.reply(to: nil) == "en-IN")
+  #expect(Language.reply(to: "te-IN") == "en-IN")
+}
+
+@Test func waitsForWordsAfterTheWakePhraseInAnyScript() {
+  #expect(Model.heardAfterWaking("Hey Unstuck open Notes") == "open Notes")
+  #expect(Model.heardAfterWaking("hey onsta please") == "")
+  #expect(Model.heardAfterWaking("ஹே அன்ஸ்டக்") == "")
+  #expect(!Model.heardAfterWaking("ஹே அன்ஸ்டக் நோட்ஸ்").isEmpty)
+}
+
+@Test func onlyAClearYesStillCounts() {
+  #expect(Safety.isYes("Yes."))
+  #expect(!Safety.isYes("Yes, but not now."))
+  #expect(!Safety.isYes("ஆமா"))
 }
 
 @Test func neverOffersPasswordOrPaymentApps() {
@@ -98,11 +128,14 @@ import Testing
   defer { server.stop() }
 
   let partials = Partials()
-  let session = Saaras(key: "test", url: URL(string: "ws://127.0.0.1:\(port)/")!) { partials.all.append($0) }
+  // The socket calls everything English. The language comes from the other endpoint.
+  let session = Saaras(key: "test", url: URL(string: "ws://127.0.0.1:\(port)/")!,
+                       rest: { _, _ in ("Cut it.", "ta-IN") }) { partials.all.append($0) }
   session.send(Data(repeating: 0, count: 20_000))
   let final = try await session.finish()
 
   #expect(final == "Cut the silences.")
+  #expect(session.language == "ta-IN")
   #expect(await partials.all == ["Cut the"])
   #expect(server.events == ["speech_start", "audio_input", "audio_input", "audio_input", "audio_input", "speech_end"])
   #expect(server.biggestFrame < 16_000)

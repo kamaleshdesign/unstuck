@@ -39,6 +39,14 @@ final class Model: AgentUI {
   }
   static let tooSoon = Duration.seconds(3)
 
+  /// After waking, the first scraps may be the phrase itself: wait for what follows it.
+  /// In another script the phrase cannot be matched, so only the length tells.
+  nonisolated static func heardAfterWaking(_ words: String) -> String {
+    if let rest = WakePhrase.after(words) { return rest }
+    let phraseAndMore = words.allSatisfy(\.isASCII) ? 3 : 2
+    return words.split(separator: " ").count > phraseAndMore ? words : ""
+  }
+
   nonisolated static func asksToExport(_ words: String) -> Bool {
     words.lowercased().split { !$0.isLetter && !$0.isNumber }.contains {
       ["export", "save", "render", "download", "mp4", "exporting", "saving"].contains(String($0))
@@ -56,6 +64,8 @@ final class Model: AgentUI {
   @ObservationIgnored private var woken = false
   @ObservationIgnored private let video = Video()
   @ObservationIgnored private let canvas = Figma()
+  /// The language the present task was spoken in. Only what is said aloud uses it.
+  @ObservationIgnored private var language = Language.english
   /// Everything the person has said for the present task.
   @ObservationIgnored private var said = ""
   var pairingCode: String { canvas.code }
@@ -267,13 +277,12 @@ final class Model: AgentUI {
 
     let partial: @MainActor @Sendable (String) -> Void = { [weak self] words in
       guard let self, self.turn == mine else { return }
-      // After waking, the first scraps may be the phrase itself: wait for what follows it.
-      let words = source == .wake ? WakePhrase.after(words) ?? (words.split(separator: " ").count > 3 ? words : "") : words
+      let words = source == .wake ? Model.heardAfterWaking(words) : words
       guard !words.isEmpty else { return }
       if words != self.line { self.wordsAt = .now }
       self.line = words
     }
-    let hearing: any Hearing = provider == .sarvam ? Saaras(key: key, onPartial: partial) : MacHearing(onPartial: partial)
+    let hearing: any Hearing = provider == .sarvam ? Saaras(key: key, detect: answering == nil, onPartial: partial) : MacHearing(onPartial: partial)
     self.hearing = hearing
     let onAudio: @Sendable (Data, Float) -> Void = { [weak self] pcm, level in
         hearing.send(pcm)
@@ -325,6 +334,8 @@ final class Model: AgentUI {
           if Model.isStop(final) { return stopAll() }
           return reply(final)
         }
+        language = Language.reply(to: hearing.language)
+        log.notice("replying in \(self.language, privacy: .public)")
         try await answer(final)
       } catch {
         hearing.cancel()
@@ -414,6 +425,7 @@ final class Model: AgentUI {
     typed = ""
     if answering != nil { return reply(text) }
     set(.thinking, text)
+    language = Language.english
     work = Task {
       do { try await answer(text) } catch { finishWithError(error) }
     }
@@ -483,7 +495,7 @@ final class Model: AgentUI {
   private func say(_ sentence: String) async throws {
     guard let ai else { return }
     set(.speaking, sentence)
-    if ai.provider == .sarvam { try await bulbul.speak(sentence, key: ai.key) } else { try await macVoice.speak(sentence) }
+    if ai.provider == .sarvam { try await bulbul.speak(sentence, in: language, key: ai.key) } else { try await macVoice.speak(sentence) }
     try Task.checkCancellation()
   }
 

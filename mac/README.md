@@ -6,6 +6,10 @@ Today it opens apps and edits video in DaVinci Resolve: cut the silences and "um
 
 It also designs in Figma: real layers with auto layout that you can keep editing.
 
+## Tamil, Malayalam and Hindi
+
+With Sarvam as the provider you can speak any of these, or English. Unstuck thinks in English, keeps its screens in English, and answers aloud in the language you spoke. The words appear in English letters while you talk. A yes or no question is safest answered with "yes" or "no" in English, or with Return or Esc.
+
 ## Video editing
 
 You need DaVinci Resolve Studio 21.1. Set Preferences, System, General, "External scripting using" to Local, then open a project.

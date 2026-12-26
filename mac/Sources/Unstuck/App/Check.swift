@@ -180,6 +180,21 @@ enum Check {
     }
   }
 
+  /// `Unstuck --say "text" ta-IN out.wav [speaker]` saves the text as speech, in a voice Unstuck does not reply with.
+  static func say(_ text: String, language: String, to path: String, speaker: String?) async -> Bool {
+    guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
+    let speaker = speaker ?? Language.otherSpeaker(language)
+    do {
+      let wav = try await Bulbul.sound(Bulbul.body(text, language: language, speaker: speaker, codec: "wav"), key: key)
+      try wav.write(to: URL(fileURLWithPath: path))
+      print("Saved \(path), \(language), \(speaker)")
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   static func run(_ path: String) async -> Bool {
     guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
     guard let wav = try? Data(contentsOf: URL(fileURLWithPath: path)), let at = wav.range(of: Data("data".utf8)) else {
@@ -187,18 +202,31 @@ enum Check {
     }
     let pcm = Data(wav[(at.upperBound + 4)...])
     do {
-      var partials = 0
-      let session = Saaras(key: key) { _ in partials += 1 }
+      var partials = 0, last = ""
+      // UNSTUCK_STREAM tries another stream type.
+      let streamType = ProcessInfo.processInfo.environment["UNSTUCK_STREAM"] ?? "fast"
+      let terms = ProcessInfo.processInfo.environment["UNSTUCK_TERMS"] == "none" ? [] : Saaras.keyterms
+      let session = Saaras(key: key, streamType: streamType, terms: terms) { partials += 1; last = $0 }
       for start in stride(from: 0, to: pcm.count, by: 3200) {
         session.send(pcm.subdata(in: start..<min(start + 3200, pcm.count)))
         try await Task.sleep(for: .milliseconds(100))
       }
+      let asked = Date()
       let text = try await session.finish()
+      print(String(format: "Final after %.1f s", Date().timeIntervalSince(asked)))
       print("Saaras heard: \(text)")
-      print("Live partials: \(partials)")
+      print("Language: \(session.language ?? "not told")")
+      print("Live partials: \(partials), last: \(last)")
       print("Socket: \(session.fellBack ? "failed, used the REST fallback" : "worked")")
-      try await Bulbul().speak("The check is done.", key: key)
-      print("Bulbul spoke.")
+      if ProcessInfo.processInfo.environment["UNSTUCK_REST"] != nil {
+        let asked = Date()
+        let rest = try await Saaras.transcribe(pcm, key: key)
+        print(String(format: "REST took %.1f s", Date().timeIntervalSince(asked)))
+        print("REST heard: \(rest.text) (\(rest.language ?? "not told"))")
+      }
+      print("Safety: yes \(Safety.isYes(text)), no \(Safety.isNo(text))")
+      let language = Language.reply(to: session.language)
+      print("Bulbul said in \(language): \(try await Bulbul().speak("The check is done.", in: language, key: key))")
       return true
     } catch {
       print("Failed: \(error.localizedDescription)")

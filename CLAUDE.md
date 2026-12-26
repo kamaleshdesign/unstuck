@@ -89,10 +89,11 @@ This is the product. It has to feel instant.
 Use only models served by Sarvam. Check https://docs.sarvam.ai before changing a field. Auth header: `api-subscription-key`.
 
 **Hearing, Saaras.** `wss://api.sarvam.ai/speech-to-text-realtime/ws`
-- Query: `model=saaras:v4`, `language_code=en-IN`, `endpointing=manual`, `encoding=linear16`, `sample_rate=16000`, `stream_type=fast`, `keyterms` as a JSON array of up to 50 terms (Figma, DaVinci Resolve, timeline, Instagram, the open file's clip names)
+- Query: `model=saaras:v4`, `language_code=auto`, `mode=translate`, `endpointing=manual`, `encoding=linear16`, `sample_rate=16000`, `stream_type=fast`, `keyterms` as a JSON array of up to 50 terms (Figma, DaVinci Resolve, timeline, Instagram, the open file's clip names)
 - Send `{"event":"speech_start"}`, then `{"event":"audio_input","audio":"<base64 PCM>"}` chunks, then `{"event":"speech_end"}`
 - Read `transcript.partial` and `transcript.final`, field `text`
-- Fallback when the socket fails: `POST /speech-to-text`, multipart, `saaras:v4`, up to 30 seconds
+- The final text is English. Partials stay as spoken, in English letters
+- The realtime socket reported `en-IN` for Tamil, Malayalam and Hindi speech (tried 26 Dec, both stream types, with and without keyterms). So the same audio also goes to `POST /speech-to-text` (`saaras:v4`, `language_code=unknown`, `mode=translate`), which names the language. It is also the fallback when the socket fails. Up to 30 seconds
 
 **Thinking, Sarvam-105B.** `POST /v2/chat/completions`
 - `response_format` json_schema with `strict: true`. `max_tokens` 4000, because thinking counts toward it
@@ -102,6 +103,8 @@ Use only models served by Sarvam. Check https://docs.sarvam.ai before changing a
 **Seeing, only when needed.** `gemma4` on the same endpoint accepts pictures as base64 data URLs in `image_url` parts. Use it to check an exported Figma design or a video frame. Never send a full screenshot of the desktop.
 
 **Speaking, Bulbul.** `POST /text-to-speech`, `bulbul:v4-flash`, speaker `simran_en_customer`, `en-IN`, mp3. Returns base64 in `audios[0]`
+
+To answer in Tamil, Malayalam or Hindi, the English sentence is first translated with `POST /translate` (`mayura:v1`) and spoken with `nila_ta_customer`, `anagha_ml_companion` or `simran_hi_assistant`. If either call fails, it is said in English. The screens stay English.
 
 The key is typed into Settings and stored in the macOS Keychain. Nowhere else.
 

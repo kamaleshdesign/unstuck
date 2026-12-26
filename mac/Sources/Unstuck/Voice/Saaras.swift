@@ -1,26 +1,38 @@
 import Foundation
 import Synchronization
 
-/// One utterance, heard by Saaras. Audio goes up while the person talks and words come back.
-/// If the socket fails, the same audio is sent once to the plain REST endpoint.
+/// One utterance, heard by Saaras. Audio goes up while the person talks and words come back,
+/// first in the language spoken and at the end in English.
+/// The socket calls every language English, so the same audio also goes to the plain REST
+/// endpoint, which names the language. That answer is the fallback if the socket fails.
 final class Saaras: Sendable {
   static let keyterms = ["Unstuck", "Figma", "DaVinci Resolve", "timeline", "Instagram", "Pongal", "captions", "vertical"]
   static let socketURL = URL(string: "wss://\(Sarvam.host)/speech-to-text-realtime/ws")!
 
   private enum Outgoing: Sendable { case audio(Data), end }
 
+  typealias Rest = @Sendable (Data, String) async throws -> (text: String, language: String?)
+
   private let key: String
+  private let rest: Rest
+  private let detect: Bool
   private let socket: URLSessionWebSocketTask
   private let outgoing: AsyncStream<Outgoing>.Continuation
   private let heard = Mutex(Data())
   private let usedRest = Mutex(false)
   var fellBack: Bool { usedRest.withLock { $0 } }
+  private let detected = Mutex<String?>(nil)
+  /// The language the person spoke, known once the final words are in.
+  var language: String? { detected.withLock { $0 } }
   private let sender: Task<Void, Error>
-  private let receiver: Task<String, Error>
+  private let receiver: Task<(String, String?), Error>
 
-  init(key: String, url: URL = Saaras.socketURL, onPartial: @escaping @MainActor @Sendable (String) -> Void) {
+  init(key: String, url: URL = Saaras.socketURL, streamType: String = "fast", terms: [String] = Saaras.keyterms, detect: Bool = true,
+       rest: @escaping Rest = { try await Saaras.transcribe($0, key: $1) }, onPartial: @escaping @MainActor @Sendable (String) -> Void) {
     self.key = key
-    var request = URLRequest(url: Saaras.query(url))
+    self.rest = rest
+    self.detect = detect
+    var request = URLRequest(url: Saaras.query(url, streamType: streamType, terms: terms))
     request.setValue(key, forHTTPHeaderField: "api-subscription-key")
     let socket = URLSession.shared.webSocketTask(with: request)
     self.socket = socket
@@ -50,7 +62,7 @@ final class Saaras: Sendable {
         }
         switch Saaras.read(text) {
         case .partial(let words): await onPartial(words)
-        case .final(let words): return words
+        case .final(let words, let language): return (words, language)
         case .failed(let why): throw Sarvam.Failure(why)
         case .other: continue
         }
@@ -74,25 +86,41 @@ final class Saaras: Sendable {
   func finish() async throws -> String {
     outgoing.yield(.end)
     outgoing.finish()
+    let audio = heard.withLock { $0 }
+    let second = detect ? Task { [rest, key] in try await rest(audio, key) } : nil
     let giveUp = Task { [socket] in
       try await Task.sleep(for: .seconds(6))
       socket.cancel(with: .goingAway, reason: nil)
     }
     defer {
       giveUp.cancel()
+      second?.cancel()
       socket.cancel(with: .normalClosure, reason: nil)
     }
-    do {
-      return try await withTaskCancellationHandler {
-        try await receiver.value
-      } onCancel: { [socket] in
-        socket.cancel(with: .goingAway, reason: nil)
+    return try await withTaskCancellationHandler {
+      do {
+        let (words, language) = try await receiver.value
+        // Knowing the language is not worth a long wait.
+        let tooLong = Task {
+          try await Task.sleep(for: .seconds(3))
+          second?.cancel()
+        }
+        defer { tooLong.cancel() }
+        let named = (try? await second?.value)?.language
+        try Task.checkCancellation()
+        detected.withLock { $0 = named ?? language }
+        return words
+      } catch {
+        try Task.checkCancellation()
+        log.error("Saaras socket failed: \(error.localizedDescription, privacy: .public)")
+        usedRest.withLock { $0 = true }
+        let again = if let second { try await second.value } else { try await rest(audio, key) }
+        detected.withLock { $0 = again.language }
+        return again.text
       }
-    } catch {
-      try Task.checkCancellation()
-      log.error("Saaras socket failed: \(error.localizedDescription, privacy: .public)")
-      usedRest.withLock { $0 = true }
-      return try await Saaras.transcribe(heard.withLock { $0 }, key: key)
+    } onCancel: { [socket] in
+      socket.cancel(with: .goingAway, reason: nil)
+      second?.cancel()
     }
   }
 
@@ -103,17 +131,17 @@ final class Saaras: Sendable {
     socket.cancel(with: .goingAway, reason: nil)
   }
 
-  static func query(_ url: URL) -> URL {
-    let terms = String(data: try! JSONSerialization.data(withJSONObject: keyterms), encoding: .utf8)!
+  static func query(_ url: URL, streamType: String = "fast", terms: [String] = keyterms) -> URL {
+    let terms = String(data: try! JSONSerialization.data(withJSONObject: terms), encoding: .utf8)!
     var c = URLComponents(url: url, resolvingAgainstBaseURL: false)!
     c.queryItems = [
-      ("model", "saaras:v4"), ("language_code", "en-IN"), ("endpointing", "manual"),
-      ("encoding", "linear16"), ("sample_rate", "16000"), ("stream_type", "fast"), ("keyterms", terms),
+      ("model", "saaras:v4"), ("language_code", "auto"), ("mode", "translate"), ("endpointing", "manual"),
+      ("encoding", "linear16"), ("sample_rate", "16000"), ("stream_type", streamType), ("keyterms", terms),
     ].map { URLQueryItem(name: $0.0, value: $0.1) }
     return c.url!
   }
 
-  enum Message: Equatable { case partial(String), final(String), failed(String), other }
+  enum Message: Equatable { case partial(String), final(String, language: String? = nil), failed(String), other }
 
   static func read(_ json: String) -> Message {
     guard let o = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
@@ -121,7 +149,7 @@ final class Saaras: Sendable {
     let text = o["text"] as? String ?? ""
     switch event {
     case "transcript.partial": return .partial(text)
-    case "transcript.final": return .final(text)
+    case "transcript.final": return .final(text, language: o["language"] as? String)
     case "error" where o["is_fatal"] as? Bool != false:
       return .failed(o["message"] as? String ?? "Saaras stopped listening.")
     default: return .other
@@ -129,11 +157,11 @@ final class Saaras: Sendable {
   }
 
   /// The fallback: POST /speech-to-text, up to 30 seconds.
-  static func transcribe(_ pcm: Data, key: String) async throws -> String {
+  static func transcribe(_ pcm: Data, key: String) async throws -> (text: String, language: String?) {
     let boundary = "unstuck-\(UUID().uuidString)"
     var body = Data()
     func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
-    for (name, value) in [("model", "saaras:v4"), ("language_code", "en-IN")] {
+    for (name, value) in [("model", "saaras:v4"), ("language_code", "unknown"), ("mode", "translate")] {
       line("--\(boundary)"); line("Content-Disposition: form-data; name=\"\(name)\""); line(""); line(value)
     }
     line("--\(boundary)")
@@ -144,7 +172,8 @@ final class Saaras: Sendable {
     var request = Sarvam.request("/speech-to-text", key: key)
     request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
     request.httpBody = body
-    return try await Sarvam.send(request)["transcript"] as? String ?? ""
+    let json = try await Sarvam.send(request)
+    return (json["transcript"] as? String ?? "", json["language_code"] as? String)
   }
 
   /// A WAV header in front of 16 kHz mono 16-bit audio.

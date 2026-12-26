@@ -8,6 +8,8 @@ protocol Hearing: AnyObject, Sendable {
   /// The person let go. Returns the final words.
   func finish() async throws -> String
   func cancel()
+  /// The language spoken, if the hearing can tell.
+  var language: String? { get }
 }
 
 extension Saaras: Hearing {}
@@ -39,6 +41,8 @@ final class MacHearing: Hearing, @unchecked Sendable {
   private var words = Transcript()
   private var outcome: Result<String, Error>?
   private var waiting: CheckedContinuation<String, Error>?
+  /// The Mac listens for English only.
+  var language: String? { nil }
 
   init(onPartial: @escaping @MainActor @Sendable (String) -> Void) {
     request.contextualStrings = Saaras.keyterms

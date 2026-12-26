@@ -6,7 +6,7 @@ import Synchronization
 enum WakePhrase {
   private static let greetings: Set<String> = ["hey", "hay", "hi", "hello", "okay", "ok", "a", "he"]
   /// What recognizers write for "Unstuck".
-  private static let names = [["unstuck"], ["unstack"], ["unstick"], ["unstock"], ["un", "stuck"], ["and", "stuck"], ["on", "stuck"]]
+  private static let names = [["unstuck"], ["unstack"], ["unstick"], ["unstock"], ["anstak"], ["un", "stuck"], ["and", "stuck"], ["on", "stuck"]]
 
   /// The words after the last "Hey Unstuck", or nil when it was not said.
   static func after(_ text: String) -> String? {

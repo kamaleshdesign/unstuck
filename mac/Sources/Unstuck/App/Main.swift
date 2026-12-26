@@ -18,6 +18,12 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
         RunLoop.main.run()
       }
     }
+    if let at = arguments.firstIndex(of: "--say"), at + 3 < arguments.count {
+      let (text, language, path) = (arguments[at + 1], arguments[at + 2], arguments[at + 3])
+      let speaker = at + 4 < arguments.count ? arguments[at + 4] : nil
+      Task { exit(await Check.say(text, language: language, to: path, speaker: speaker) ? 0 : 1) }
+      RunLoop.main.run()
+    }
     let app = NSApplication.shared
     let delegate = Unstuck()
     app.delegate = delegate

@@ -2,6 +2,11 @@
 
 Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 
+## Where we stopped
+- Next: the video test by voice (item 1), then the export card (item 2). Open "Unstuck Test" on the "Test clip" timeline first
+- The installed app has the latest code. The release on GitHub does not
+- The microphone heard nothing through Bluetooth earbuds once; the Mac's own microphone or a louder input fixes that
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

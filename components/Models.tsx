@@ -23,6 +23,7 @@ export default function Models() {
       <div className="modelgrid">{MODELS.map((m) => <article key={m.name}>
         <div className={`tile ${m.art}`}><Rosette n={m.n} k={m.k} className="far" /><Rosette n={m.n} k={m.k} /></div>
         <h3>{m.name}</h3><p>{m.line}</p><ul>{m.rows.map((r) => <li key={r}>{r}</li>)}</ul></article>)}</div>
+      <p className="later">Other providers and open source models will be supported in a future version.</p>
     </section>
   );
 }

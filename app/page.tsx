@@ -4,7 +4,6 @@ import Header, { REPO } from "@/components/Header";
 import Hero from "@/components/Hero";
 import MacStage from "@/components/MacStage";
 import Models from "@/components/Models";
-import YesCard from "@/components/YesCard";
 
 export default function Home() {
   return (
@@ -14,7 +13,6 @@ export default function Home() {
       <main>
         <Hero />
         <MacStage />
-        <YesCard />
         <Models />
         <Get />
       </main>

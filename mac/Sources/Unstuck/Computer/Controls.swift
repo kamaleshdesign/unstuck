@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 /// Reads the menus, buttons and text fields of the app in front. It presses one by its number, types into the
-/// field that was pressed, and scrolls. It never reads what a field holds, never touches a password field,
+/// field that was pressed, and scrolls. It never keeps what a field holds, only how much is there, never touches a password field,
 /// never presses Return, and never reads the pages inside a browser.
 @MainActor
 final class Controls {
@@ -21,6 +21,8 @@ final class Controls {
   private var stale = false
   private var app: (name: String, pid: pid_t)?
   private var list: [Control] = []
+  /// Fields that were empty, or that the person said yes to, and now hold our words.
+  private var mine: [AXUIElement] = []
   private var window: AXUIElement?
 
   /// Apps that are never read or pressed.
@@ -95,7 +97,7 @@ final class Controls {
       run: { [unowned self] value, _ in try await press(value) }))
     tools.append(Tool(
       name: "type", help: "value is the words to type where the cursor is: the person's own words, or what they asked you to write, such as a poem. To choose the place, press a text field first. It does not press Return or send anything. Give the whole text in one go.",
-      confirm: { [unowned self] _ in selectionToReplace() ? "Replace the selected text in \(app.name)?" : nil },
+      confirm: { [unowned self] _ in questionBeforeTyping(in: app.name) },
       run: { [unowned self] value, _ in try await write(value) }))
     tools.append(Tool(name: "scroll", help: "value is up or down. Scrolls the window in front.") { [unowned self] value, _ in
       try await scroll(value)
@@ -187,9 +189,17 @@ final class Controls {
     subrole != kAXSecureTextFieldSubrole && [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role)
   }
 
-  private func selectionToReplace() -> Bool {
-    guard let focus = typingPlace() else { return false }
-    return !text(focus, kAXSelectedTextAttribute).isEmpty
+  /// Typing over a selection loses it, and typing into someone's writing changes it.
+  nonisolated static func question(app: String, selected: Bool, holds: Int, mine: Bool) -> String? {
+    if selected { return "Replace the selected text in \(app)?" }
+    return holds > 0 && !mine ? "There is already writing here in \(app). Type into it?" : nil
+  }
+
+  private func questionBeforeTyping(in name: String) -> String? {
+    guard let focus = typingPlace() else { return nil }
+    let holds = value(focus, kAXNumberOfCharactersAttribute) as? Int ?? text(focus, kAXValueAttribute).count
+    return Controls.question(app: name, selected: !text(focus, kAXSelectedTextAttribute).isEmpty, holds: holds,
+                             mine: mine.contains { CFEqual($0, focus) })
   }
 
   private func write(_ words: String?) async throws -> String {
@@ -201,6 +211,7 @@ final class Controls {
     guard AXUIElementSetAttributeValue(focus, kAXSelectedTextAttribute as CFString, words as CFString) == .success else {
       throw Sarvam.Failure("This app did not take the words.")
     }
+    mine.append(focus)
     try await Task.sleep(for: .milliseconds(400))
     return "Typed the words."
   }

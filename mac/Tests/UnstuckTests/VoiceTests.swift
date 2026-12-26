@@ -307,3 +307,10 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(!Figma.asksForDesign("Open Chess and play. Move the pawn to e4."))
   #expect(!Figma.asksForDesign("Open the calculator and calculate 25 times 4"))
 }
+
+@Test func asksBeforeTypingIntoWriting() {
+  #expect(Controls.question(app: "Notes", selected: false, holds: 0, mine: false) == nil)
+  #expect(Controls.question(app: "Notes", selected: false, holds: 40, mine: false) != nil)
+  #expect(Controls.question(app: "Notes", selected: false, holds: 40, mine: true) == nil)
+  #expect(Controls.question(app: "Notes", selected: true, holds: 40, mine: true) != nil)
+}

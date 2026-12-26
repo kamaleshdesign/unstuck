@@ -6,7 +6,7 @@ import Synchronization
 /// The socket calls every language English, so the same audio also goes to the plain REST
 /// endpoint, which names the language. That answer is the fallback if the socket fails.
 final class Saaras: Sendable {
-  static let keyterms = ["Unstuck", "Chess", "Calculator", "Notes", "Figma", "DaVinci Resolve", "timeline", "Instagram", "Pongal", "captions", "vertical"]
+  static let keyterms = ["Unstuck", "Chess", "Calculator", "Notes", "TextEdit", "Figma", "DaVinci Resolve", "timeline", "Instagram", "Pongal", "captions", "vertical"]
   static let socketURL = URL(string: "wss://\(Sarvam.host)/speech-to-text-realtime/ws")!
 
   private enum Outgoing: Sendable { case audio(Data), end }

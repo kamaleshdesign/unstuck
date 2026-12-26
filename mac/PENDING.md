@@ -72,6 +72,7 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 ## Tamil, Malayalam and Hindi (26 Dec)
 - Tried with Bulbul voices played through the Mac's speakers. No real person has spoken to it
 - Malayalam works and is recorded in `dist/ml.mov`. One of the two voices tried was taken for Telugu or English, so the reply came in English
-- Tamil opened Notes and was detected as `ta-IN`. Not recorded yet: Notes must show an empty folder first
+- Tamil opened Notes once through the microphone and was detected as `ta-IN`. No clip: Notes showed private notes, and three tries asking for Chess failed (wake phrase missed twice, no words once)
+- After "Hey Unstuck", a task of three words or fewer may be dropped when the phrase itself is not in what Saaras heard (`Model.heardAfterWaking`). Not proven
 - Hindi is understood from a file but failed all tries through the microphone: the wake phrase was missed, or no words came back. The bar with the talk keys is not tried
 - English through the microphone is not tried since these changes

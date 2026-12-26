@@ -36,6 +36,14 @@ scripts/build.sh       # builds, signs and installs /Applications/Unstuck.app
 scripts/test.sh        # unit tests
 ```
 
+```bash
+scripts/make-dmg.sh    # after build.sh: makes dist/Unstuck.dmg for GitHub Releases
+```
+
+### Opening a downloaded copy
+
+The DMG is not notarized, because that needs a paid Apple Developer ID. Open Unstuck.dmg, drag Unstuck into Applications and open it. The first time, the Mac stops it. Go to System Settings, Privacy & Security, scroll down and choose Open Anyway.
+
 "Hey Unstuck" is recognized on your Mac. The microphone stays on while it is enabled, and you can switch it off in Settings.
 
 Paste your Sarvam API key into Settings. It is kept in the macOS Keychain.

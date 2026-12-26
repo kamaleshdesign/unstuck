@@ -1,7 +1,9 @@
 import BigWord from "@/components/BigWord";
-import Header from "@/components/Header";
+import Get from "@/components/Get";
+import Header, { REPO } from "@/components/Header";
 import Hero from "@/components/Hero";
 import MacStage from "@/components/MacStage";
+import YesCard from "@/components/YesCard";
 
 export default function Home() {
   return (
@@ -11,9 +13,11 @@ export default function Home() {
       <main>
         <Hero />
         <MacStage />
+        <YesCard />
+        <Get />
       </main>
       <footer className="foot">
-        <div className="footrow"><p>Runs on Saaras, Sarvam-105B and Bulbul. An independent entry in the Sarvam Year-End Hackathon, not an official Sarvam product.</p></div>
+        <div className="footrow"><a href={REPO}>GitHub</a><p>An independent entry in the Sarvam Year-End Hackathon, not an official Sarvam product.</p></div>
         <BigWord />
       </footer>
     </>

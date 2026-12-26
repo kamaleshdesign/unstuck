@@ -68,3 +68,10 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - The gemma4 picture check has not been run against the real service
 - Changes to an existing design are not contrast checked
 - Starting the plugin from Figma's menu through Accessibility is not built
+
+## Tamil, Malayalam and Hindi (26 Dec)
+- Tried with Bulbul voices played through the Mac's speakers. No real person has spoken to it
+- Malayalam works and is recorded in `dist/ml.mov`. One of the two voices tried was taken for Telugu or English, so the reply came in English
+- Tamil opened Notes and was detected as `ta-IN`. Not recorded yet: Notes must show an empty folder first
+- Hindi is understood from a file but failed all tries through the microphone: the wake phrase was missed, or no words came back. The bar with the talk keys is not tried
+- English through the microphone is not tried since these changes

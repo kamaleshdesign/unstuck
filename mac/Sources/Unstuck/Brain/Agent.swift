@@ -39,6 +39,14 @@ struct Agent {
   var world: () async throws -> (tools: [Tool], state: String)
   var decide: (_ goal: String, _ log: [String], _ state: String, _ tools: [Tool]) async throws -> Move
 
+  /// "Open the calculator", with nothing else asked for.
+  nonisolated static func onlyOpens(_ goal: String) -> Bool {
+    let words = goal.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    guard let verb = words.first(where: { !["please", "hey", "can", "you"].contains($0) }), verb == "open" || verb == "launch" else { return false }
+    return words.count <= 6 && !words.contains { ["and", "then", "new", "file", "note", "document", "window"].contains($0) }
+      && !goal.contains(",")
+  }
+
   func run(_ goal: String) async throws -> String {
     var log: [String] = []
     var seen: [String: Int] = [:]
@@ -96,6 +104,8 @@ struct Agent {
         do {
           log.append("Did: \(label). \(try await tool.run(action.value, action.flag))")
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
+          // Nothing more was asked, so do not spend another turn finding that out.
+          if action.tool == "open_app", action.flag != true, move.actions.count == 1, Agent.onlyOpens(goal) { return "Opened \(action.value ?? "it")." }
         } catch {
           try Task.checkCancellation()
           log.append("Failed: \(label) (\((error as? Sarvam.Failure)?.errorDescription ?? "it did not work"))")

@@ -269,6 +269,15 @@ final class FakeSaaras: @unchecked Sendable {
     ui: Silent(),
     world: { ([Tool(name: "open_app", help: "") { value, _ in opened.append(value ?? ""); return "Opened." }], "") },
     decide: { _, done, _, _ in Move(steps: [], actions: [Action(tool: "open_app", value: done.count < 2 ? "Calculator" : "Figma")]) })
-  #expect(try await agent.run("open Calculator") == "Opened Calculator.")
+  #expect(try await agent.run("open Calculator and tidy up") == "Opened Calculator.")
   #expect(opened == ["Calculator"])
+}
+
+@Test func knowsATaskThatOnlyOpensAnApp() {
+  #expect(Agent.onlyOpens("open the calculator."))
+  #expect(Agent.onlyOpens("Open notes"))
+  #expect(Agent.onlyOpens("open the clock app."))
+  #expect(!Agent.onlyOpens("Open Notes and type hello"))
+  #expect(!Agent.onlyOpens("open a new note"))
+  #expect(!Agent.onlyOpens("I have been avoiding my portfolio. Help me start."))
 }

@@ -13,9 +13,29 @@ struct SettingsView: View {
   @State private var atLogin = SMAppService.mainApp.status == .enabled
   @State private var loginNote = ""
   private let refresh = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-  private var saved: Bool { model.key != nil }
+  private var saved: Bool { model.key?.isEmpty == false }
+  @State private var modelName = Provider.saved.chosenModel ?? ""
+  @State private var height: CGFloat = 900
 
+  /// Scrolls only when the screen is too short for everything.
   var body: some View {
+    ScrollView {
+      content.onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .frame(width: 480, height: min(height, (NSScreen.main?.visibleFrame.height ?? 900) - 40))
+    .background(.white)
+    .onReceive(refresh) { _ in microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
+  }
+
+  /// Where the words go, said plainly.
+  private var whatLeaves: String {
+    let start = "\(model.provider.name) thinks and designs. Your Mac hears and speaks, which is less accurate."
+    if model.provider == .ollama && !saved { return "\(start) With no key nothing leaves this Mac, unless you name a cloud model." }
+    return "\(start) Your task as text, app, file and layer names and a picture of your design are sent to \(model.provider.company)."
+  }
+
+  private var content: some View {
     VStack(alignment: .leading, spacing: 20) {
       Text(firstRun ? "Say the task you keep avoiding" : "Unstuck settings")
         .font(Theme.serif(30))
@@ -25,18 +45,19 @@ struct SettingsView: View {
       }
 
       section("AI provider") {
-        Picker("AI provider", selection: Binding(get: { model.provider }, set: { new in model.setProvider(new); key = ""; keyNote = "" })) {
+        Picker("AI provider", selection: Binding(get: { model.provider }, set: { new in model.setProvider(new); key = ""; keyNote = ""; modelName = new.chosenModel ?? "" })) {
           ForEach(Provider.allCases) { Text($0.name).tag($0) }
         }
-        .pickerStyle(.segmented)
+        .pickerStyle(.menu)
+        .fixedSize()
         .labelsHidden()
-        note(model.provider == .sarvam ? "Sarvam thinks, hears and speaks."
-             : "\(model.provider.name) thinks and designs. Your Mac hears and speaks, which is less accurate. Your task as text, app, file and layer names and a picture of your design are sent to \(model.provider.company).")
+        note(model.provider == .sarvam ? "Sarvam thinks, hears and speaks." : whatLeaves)
+        if !model.provider.terms.isEmpty { note(model.provider.terms) }
       }
 
-      section("Your \(model.provider.name) key") {
+      section("Your \(model.provider.name) key\(model.provider.needsKey ? "" : " (not needed)")") {
         HStack {
-          SecureField(saved ? "A key is saved. Paste to replace it" : "Paste your key", text: $key)
+          SecureField(saved ? "A key is saved. Paste to replace it" : model.provider.needsKey ? "Paste your key" : "Only for Ollama Cloud", text: $key)
             .textFieldStyle(.roundedBorder)
             .onSubmit(save)
             .accessibilityLabel("\(model.provider.name) key")
@@ -44,7 +65,17 @@ struct SettingsView: View {
           if saved { Button("Remove") { if model.saveKey("") { keyNote = "Key removed." } } }
         }
         note(keyNote.isEmpty ? "Kept in your macOS Keychain and nowhere else." : keyNote)
-        Link("Get a \(model.provider.name) key", destination: model.provider.keyPage).font(Theme.sans(12))
+        Link(model.provider.needsKey ? "Get a \(model.provider.name) key" : "Download Ollama", destination: model.provider.keyPage).font(Theme.sans(12))
+      }
+
+      if model.provider != .sarvam {
+        section("Model") {
+          TextField(LLM.model(model.provider, .move), text: $modelName)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel("\(model.provider.name) model name")
+            .onChange(of: modelName) { _, new in model.provider.chosenModel = new }
+          note("Leave empty to use \(LLM.model(model.provider, .move)).")
+        }
       }
 
       section("Microphone") {
@@ -101,8 +132,6 @@ struct SettingsView: View {
     .tint(Theme.indigo)
     .padding(28)
     .frame(width: 480, alignment: .leading)
-    .background(.white)
-    .onReceive(refresh) { _ in microphone = AVCaptureDevice.authorizationStatus(for: .audio) }
   }
 
   private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {

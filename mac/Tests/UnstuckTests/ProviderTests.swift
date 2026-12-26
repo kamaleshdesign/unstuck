@@ -126,3 +126,31 @@ private func body(_ prompt: Prompt, _ provider: Provider, plain: Bool = false) t
   whole.take("", ended: true)
   #expect(whole.text == "cut the silences add captions")
 }
+
+@Test func asksTheFreeProvidersTheirWay() throws {
+  let (groq, g) = try body(prompt(.design), .groq)
+  #expect(groq.url?.host == "api.groq.com")
+  // Groq's free plan allows 8,000 tokens a minute.
+  #expect(try #require(g["max_completion_tokens"] as? Int) < 6000)
+  let (nvidia, n) = try body(prompt(), .nvidia)
+  #expect(nvidia.url?.host == "integrate.api.nvidia.com")
+  #expect(n["max_tokens"] != nil && n["response_format"] != nil)
+}
+
+@Test func ollamaNeedsNoKeyOnThisMac() throws {
+  let local = try LLM.request(prompt(), ai: AI(provider: .ollama, key: ""))
+  #expect(local.url?.absoluteString == "http://localhost:11434/v1/chat/completions")
+  #expect(local.value(forHTTPHeaderField: "Authorization") == nil)
+  let cloud = try LLM.request(prompt(), ai: AI(provider: .ollama, key: "k"))
+  #expect(cloud.url?.host == "ollama.com")
+  // Ollama Cloud takes no schema.
+  #expect(!String(decoding: cloud.httpBody!, as: UTF8.self).contains("response_format"))
+  #expect(Provider.allCases.filter { !$0.needsKey } == [.ollama])
+}
+
+@Test func aTypedModelReplacesTheUsualOne() {
+  let ai = AI(provider: .groq, key: "k", model: "my-model")
+  #expect(LLM.model(ai, .move) == "my-model" && LLM.model(ai, .design) == "my-model")
+  #expect(LLM.model(ai, .look) == LLM.model(.groq, .look))
+  #expect(LLM.model(AI(provider: .sarvam, key: "k"), .move) == "sarvam-105b")
+}

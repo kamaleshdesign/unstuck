@@ -26,7 +26,7 @@ final class Model: AgentUI {
   private(set) var key: String?
   private(set) var loadingKey = true
   private(set) var provider = Provider.saved
-  private var ai: AI? { key.map { AI(provider: provider, key: $0) } }
+  private var ai: AI? { key.map { AI(provider: provider, key: $0, model: provider.chosenModel) } }
 
   static let hint = "Say \"Hey Unstuck\" and the task you keep avoiding."
   /// Shorter holds than this count as a tap.
@@ -138,7 +138,7 @@ final class Model: AgentUI {
     let wanted = provider
     let saved = await Task.detached { Keychain.readKey(wanted) }.value
     guard wanted == provider else { return }
-    key = saved ?? key
+    key = saved ?? key ?? (wanted.needsKey ? nil : "")
     loadingKey = false
   }
 
@@ -157,7 +157,7 @@ final class Model: AgentUI {
   func saveKey(_ new: String) -> Bool {
     guard Keychain.saveKey(new, for: provider) else { return false }
     let new = new.trimmingCharacters(in: .whitespacesAndNewlines)
-    key = new.isEmpty ? nil : new
+    key = new.isEmpty && provider.needsKey ? nil : new
     loadingKey = false
     return true
   }
@@ -595,7 +595,12 @@ final class Model: AgentUI {
     if Task.isCancelled || error is CancellationError { return }
     level = 0
     showProblem((error as? Sarvam.Failure)?.errorDescription
-      ?? (error is URLError ? "I cannot reach \(provider.name). Check your internet." : "That did not work. Try again."))
+      ?? (error is URLError ? unreachable : "That did not work. Try again."))
+  }
+
+  private var unreachable: String {
+    provider == .ollama && key?.isEmpty == true ? "I cannot reach Ollama on this Mac. Open the Ollama app."
+      : "I cannot reach \(provider.name). Check your internet."
   }
 
   private func showProblem(_ text: String) {

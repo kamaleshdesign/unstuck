@@ -35,6 +35,8 @@ enum Sarvam {
     case 401, 403: "\(name) did not accept your key. Check it in Settings."
     // Gemini answers 400 for a wrong key.
     case 400 where provider == .gemini: "Gemini did not accept that. Check your key in Settings."
+    case 404 where provider != .sarvam: "\(name) does not have that model. Check the model name in Settings."
+    case 413 where provider != .sarvam: "That was too much for \(name) in one go. Try a smaller task."
     case 402: "Your \(name) credits have run out."
     case 429: "\(name) is busy or your limit is reached. Try again in a moment."
     default: "\(name) could not do that (error \(status))."

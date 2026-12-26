@@ -17,8 +17,8 @@ enum Check {
   /// The chosen provider and its saved key.
   private static func savedAI() -> AI? {
     let provider = Provider.saved
-    guard let key = Keychain.readKey(provider) else { print("No \(provider.name) key is saved."); return nil }
-    return AI(provider: provider, key: key)
+    guard let key = Keychain.readKey(provider) ?? (provider.needsKey ? nil : "") else { print("No \(provider.name) key is saved."); return nil }
+    return AI(provider: provider, key: key, model: provider.chosenModel)
   }
 
   /// Hears a recording and speaks one sentence with the Mac itself, as used without Sarvam. Needs no key.

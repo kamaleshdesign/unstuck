@@ -50,15 +50,27 @@ Sarvam is the default. In Settings you can choose another provider and paste its
 | OpenAI | GPT-6.1 Terra, GPT-6.2 Sol for design | Your Mac |
 | Claude | Claude Haiku 5.5, Claude Sonnet 5.6 for design | Your Mac |
 | Gemini | Gemini 3.8 Flash | Your Mac |
+| Groq | GPT-OSS 120B, Qwen 3.8 27B for the picture check | Your Mac |
+| NVIDIA | Nemotron 3 Super, Nemotron 3.5 Super VL for the picture check | Your Mac |
+| Ollama | `gpt-oss:20b` on your Mac, or the model you name | Your Mac |
 
-The three other providers are covered by unit tests only. None has been run with a real key yet. Hearing on the Mac is in English, is less accurate than Saaras and may need Dictation switched on in System Settings, Keyboard.
+Cost and limits:
+
+- **Gemini** has a free tier with limits.
+- **Groq** has a free plan with low limits, so a long task or a design may have to wait.
+- **NVIDIA** gives a free key for trying models out, under its trial terms.
+- **Ollama** needs no key. It runs the model on your Mac, so install [Ollama](https://ollama.com/download) and download a model first (`ollama pull gpt-oss:20b`). A key uses Ollama Cloud instead, which charges for use.
+
+You can type another model name in Settings. xAI's Grok is not included.
+
+The other providers are covered by unit tests only. None has been run for real yet. Hearing on the Mac is in English, is less accurate than Saaras and may need Dictation switched on in System Settings, Keyboard.
 
 ## Install
 
 You need:
 
 - An Apple silicon Mac with macOS 15 or later
-- A [Sarvam API key](https://dashboard.sarvam.ai). A build from this code also takes an OpenAI, Claude or Gemini key instead
+- A [Sarvam API key](https://dashboard.sarvam.ai). A build from this code also works with another provider instead, listed above
 
 ### Download
 

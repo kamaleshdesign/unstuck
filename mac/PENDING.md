@@ -20,8 +20,11 @@ Saved on 26 Dec, during milestone 3.
 - Export started from Unstuck (the Resolve side of export works)
 - "um" removal on real speech, Tamil clips (needs Saaras word times, not built)
 
-## Other providers (OpenAI, Claude, Gemini)
-- Built and unit tested. No real call has been made with any of their keys
+## Other providers (OpenAI, Claude, Gemini, Groq, NVIDIA, Ollama)
+- Built and unit tested. No real call has been made to any of them
+- Ollama is not installed on this Mac. A small default context in Ollama may cut off the prompt
+- Groq allows about 8,000 tokens a minute when free, so a design may be refused
+- The provider menu and the model field have not been clicked in the running app
 - To check with a key: the next move (`--ask`), a design (`--design`), the picture check
 - Gemini's OpenAI-style page does not show `json_schema` or a token limit field. If it refuses the schema, the app asks again in plain words
 - Claude may refuse the large design schema as too complex. The same second try covers it

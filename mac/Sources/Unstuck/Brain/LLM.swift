@@ -31,29 +31,45 @@ enum LLM {
     }
   }
 
+  /// A typed model replaces the usual one, except for the picture check, which needs a model that sees.
+  static func model(_ ai: AI, _ job: Prompt.Job) -> String {
+    if let typed = ai.model, job != .look || ai.provider == .ollama { return typed }
+    return model(ai.provider, job)
+  }
+
   static func model(_ provider: Provider, _ job: Prompt.Job) -> String {
     switch provider {
     case .sarvam: job == .look ? "gemma4" : "sarvam-105b"
     case .openai: job == .move ? "gpt-6.1-terra" : "gpt-6.2-sol"
     case .claude: job == .move ? "claude-haiku-5-5" : "claude-sonnet-5-6"
     case .gemini: "gemini-3.8-flash"
+    case .groq: job == .look ? "qwen/qwen3.8-27b" : "openai/gpt-oss-120b"
+    case .nvidia: job == .look ? "nvidia/nemotron-3.5-super-vl-120b-a12b" : "nvidia/nemotron-3-super-120b-a12b"
+    case .ollama: "gpt-oss:20b"
     }
   }
 
   static func request(_ prompt: Prompt, ai: AI, plain: Bool = false) throws -> URLRequest {
+    // Ollama Cloud takes no schema, so it is described in words.
+    let plain = plain || (ai.provider == .ollama && !ai.key.isEmpty)
     let url = switch ai.provider {
     case .sarvam: "https://\(Sarvam.host)/v2/chat/completions"
     case .openai: "https://api.openai.com/v1/chat/completions"
     case .claude: "https://api.anthropic.com/v1/messages"
     case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    case .groq: "https://api.groq.com/openai/v1/chat/completions"
+    case .nvidia: "https://integrate.api.nvidia.com/v1/chat/completions"
+    case .ollama: ai.key.isEmpty ? "http://localhost:11434/v1/chat/completions" : "https://ollama.com/v1/chat/completions"
     }
     var request = URLRequest(url: URL(string: url)!)
     request.httpMethod = "POST"
-    request.timeoutInterval = ai.provider == .sarvam ? (prompt.job == .design ? 60 : 40) : 90
+    // A model running on this Mac can be slow to start.
+    request.timeoutInterval = ai.provider == .sarvam ? (prompt.job == .design ? 60 : 40) : ai.provider == .ollama ? 300 : 90
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     switch ai.provider {
     case .sarvam: request.setValue(ai.key, forHTTPHeaderField: "api-subscription-key")
-    case .openai, .gemini: request.setValue("Bearer \(ai.key)", forHTTPHeaderField: "Authorization")
+    case .openai, .gemini, .groq, .nvidia, .ollama:
+      if !ai.key.isEmpty { request.setValue("Bearer \(ai.key)", forHTTPHeaderField: "Authorization") }
     case .claude:
       request.setValue(ai.key, forHTTPHeaderField: "x-api-key")
       request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
@@ -71,7 +87,12 @@ enum LLM {
     }
     let schema = plain ? nil : prompt.schema
     /// Thinking counts toward the limit, so the others get more room.
-    let room = provider == .sarvam ? (prompt.job == .look ? 600 : 4000) : (prompt.job == .look ? 2000 : prompt.job == .move ? 8000 : 16000)
+    /// Groq's free plan counts the limit asked for against 8,000 tokens a minute.
+    let room = switch provider {
+    case .sarvam: prompt.job == .look ? 600 : 4000
+    case .groq: prompt.job == .look ? 1500 : prompt.job == .move ? 3000 : 4500
+    default: prompt.job == .look ? 2000 : prompt.job == .move ? 8000 : 16000
+    }
 
     var user: Any = prompt.user
     if let picture = prompt.picture {
@@ -84,7 +105,7 @@ enum LLM {
     var messages: [[String: Any]] = [["role": "user", "content": user]]
     if provider != .claude && !system.isEmpty { messages.insert(["role": "system", "content": system], at: 0) }
 
-    var body: [String: Any] = ["model": model(provider, prompt.job), "messages": messages]
+    var body: [String: Any] = ["model": model(ai, prompt.job), "messages": messages]
     switch provider {
     case .claude:
       body["max_tokens"] = room
@@ -95,11 +116,14 @@ enum LLM {
         if let schema { output["format"] = ["type": "json_schema", "schema": schema] }
         body["output_config"] = output
       }
-    case .openai:
+    case .openai, .groq:
       body["max_completion_tokens"] = room
       if !plain { body["reasoning_effort"] = "low" }
     case .gemini:
       // Its OpenAI-style page names no token limit field, so the model's own limit applies.
+      if !plain { body["reasoning_effort"] = "low" }
+    case .nvidia, .ollama:
+      body["max_tokens"] = room
       if !plain { body["reasoning_effort"] = "low" }
     case .sarvam:
       body["max_tokens"] = room

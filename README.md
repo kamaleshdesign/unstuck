@@ -20,7 +20,7 @@ For an event poster it asks for the date, time and venue instead of making them 
 
 ## Where it stands
 
-Early and still being built. There is no download yet, so you build it yourself.
+Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself.
 
 | Part | State |
 | --- | --- |
@@ -28,7 +28,7 @@ Early and still being built. There is no download yet, so you build it yourself.
 | "Hey Unstuck" | Works |
 | Video in DaVinci Resolve | Runs on a test project with a typed task. The full sentence has not been tested by voice |
 | Design in Figma | The drawing code and the Sarvam designs are checked. The plugin has not yet been run inside the Figma desktop app |
-| Downloadable app | Not yet |
+| Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized. Not yet tried on a second Mac |
 
 ## Sarvam models used
 
@@ -45,8 +45,19 @@ A finished design is also sent to `gemma4`, served by Sarvam, to look for visibl
 You need:
 
 - An Apple silicon Mac with macOS 15 or later
-- The Command Line Tools: `xcode-select --install`
 - A [Sarvam API key](https://dashboard.sarvam.ai)
+
+### Download
+
+1. Download [Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg), open it and drag Unstuck into Applications.
+2. Open Unstuck. The first time, the Mac stops it, because the app is not notarized (that needs a paid Apple Developer ID).
+3. Go to System Settings, Privacy & Security, scroll down and choose Open Anyway.
+
+Then paste your Sarvam key into Settings and allow the microphone. The key is kept in your macOS Keychain.
+
+### Build it yourself
+
+This also needs the Command Line Tools: `xcode-select --install`
 
 ```bash
 git clone https://github.com/kamaleshdesign/unstuck.git

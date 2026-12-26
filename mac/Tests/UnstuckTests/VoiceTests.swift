@@ -314,3 +314,9 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(Controls.question(app: "Notes", selected: false, holds: 40, mine: true) == nil)
   #expect(Controls.question(app: "Notes", selected: true, holds: 40, mine: true) != nil)
 }
+
+@Test func aPieceOfWritingEndsTheTask() {
+  #expect(Agent.finishesAPiece([Action(tool: "type", value: "One line,\nand another.", flag: nil)]))
+  #expect(!Agent.finishesAPiece([Action(tool: "type", value: "hello", flag: nil)]))
+  #expect(!Agent.finishesAPiece([]))
+}

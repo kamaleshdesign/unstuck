@@ -47,6 +47,10 @@ struct Agent {
       && !goal.contains(",")
   }
 
+  nonisolated static func finishesAPiece(_ actions: [Action]) -> Bool {
+    actions.last?.tool == "type" && actions.last?.value?.contains("\n") == true
+  }
+
   nonisolated static func finishesASum(_ actions: [Action]) -> Bool {
     actions.last?.tool == "press" && actions.last?.value == "Equals"
   }
@@ -128,6 +132,8 @@ struct Agent {
       }
       // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
       if succeeded == move.actions.count, Agent.finishesASum(move.actions) { return "Done. The answer is on the screen." }
+      // The same for a poem or a letter: once its lines are typed, there is nothing left to find out.
+      if succeeded == move.actions.count, Agent.finishesAPiece(move.actions) { return "Done. It is written on the screen." }
     }
     throw Sarvam.Failure("This took more steps than I allow in one go. Try a smaller piece of it.")
   }

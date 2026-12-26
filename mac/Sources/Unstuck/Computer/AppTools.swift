@@ -27,7 +27,7 @@ enum AppTools {
       guard Menus.allowed() else { throw Sarvam.Failure("Turn on Unstuck under Accessibility in Privacy and Security, then ask again.") }
       progress("Making a new file in \(name)")
       guard let pressed = try await Menus.makeNew(in: running) else { throw Sarvam.Failure("I opened \(name) but could not make a new file.") }
-      return "Opened \(name) and chose \(pressed)."
+      return "Opened \(name) and chose \(pressed). The new one is in front and ready, so do not make another."
     }
   }
 }

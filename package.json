@@ -7,8 +7,6 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "computer": "sh computer/start.sh",
-    "mock": "node scripts/mock-sarvam.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

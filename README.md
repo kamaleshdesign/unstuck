@@ -94,12 +94,12 @@ You need the Figma desktop app. Once, choose Plugins, Development, Import plugin
 | `mac/resolve/` | The bridge to DaVinci Resolve |
 | `mac/figma-plugin/` | The Figma plugin |
 | `mac/Tests/` | Unit tests. Run them with `scripts/test.sh` inside `mac/` |
-| `app/`, `components/`, `lib/` | The website, in Next.js |
-| `computer/`, `extension/` | Earlier experiments that the Mac app does not use |
+| `app/`, `components/` | The website, in Next.js |
+| `extension/` | An earlier experiment that the Mac app does not use |
 
 ## Website
 
-The [website](https://unstuck-roan-six.vercel.app) still shows an earlier browser demo and is being redesigned. To run it, copy `.env.example` to `.env.local`, add your key, then:
+The [website](https://unstuck-roan-six.vercel.app) is one static page about the Mac app. It calls no service and needs no key. To run it:
 
 ```bash
 npm install

@@ -8,7 +8,7 @@ const config: NextConfig = {
       headers: [
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        // The desk runs in a frame of this same site. No other site may frame it and trick people into clicking.
+        // No other site may frame this one.
         { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
       ],
     }];

@@ -28,9 +28,16 @@ final class Figma {
     try JSONDecoder().decode(T.self, from: await server.run(job))
   }
 
+  nonisolated static func asksForDesign(_ words: String) -> Bool {
+    let design: Set<String> = ["figma", "pigma", "design", "poster", "banner", "flyer", "logo", "screen", "layout", "mockup", "thumbnail", "card", "post"]
+    return words.lowercased().split { !$0.isLetter }.contains { design.contains(String($0)) || design.contains(String($0.dropLast())) }
+  }
+
   /// The tools that can work now, and what the model should know. `words` is what the person said.
   func world(words: @escaping @MainActor () -> String, ai: AI) async -> (tools: [Tool], state: String) {
     guard server.connected else {
+      // On offer for every task, it was picked for a game of chess and opened Figma.
+      guard Figma.asksForDesign(words()) else { return ([], "") }
       let connect = Tool(name: "connect_figma", help: "opens Figma and waits for the Unstuck plugin. Use it first when something must be designed.") { [unowned self] _, _ in
         try await self.connect()
       }

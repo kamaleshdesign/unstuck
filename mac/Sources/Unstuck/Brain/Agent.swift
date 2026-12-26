@@ -47,11 +47,16 @@ struct Agent {
       && !goal.contains(",")
   }
 
+  nonisolated static func finishesASum(_ actions: [Action]) -> Bool {
+    actions.last?.tool == "press" && actions.last?.value == "Equals"
+  }
+
   func run(_ goal: String) async throws -> String {
     var log: [String] = []
     var seen: [String: Int] = [:]
     var refused: Set<String> = []
     var opened: Set<String> = []
+    var lost = false
     func repeated(_ key: String) throws {
       seen[key, default: 0] += 1
       if seen[key]! > 3 { throw Sarvam.Failure("I kept trying the same thing and it did not work. Try saying the task another way.") }
@@ -64,12 +69,20 @@ struct Agent {
       if !move.steps.isEmpty { ui.steps(Array(move.steps.prefix(4))) }
       if move.actions.isEmpty { try repeated("nothing"); continue }
 
-      // Asking only to open what is already open means the model has lost its place. Stop there,
-      // before it goes on to something the person never asked for.
-      if !move.actions.isEmpty, move.actions.allSatisfy({ $0.tool == "open_app" && $0.flag != true && opened.contains($0.value ?? "") }) {
-        return "Opened \(move.actions.compactMap(\.value).joined(separator: " and "))."
+      // Asking only to open what is already open means the model has lost its place. It is told once.
+      // After that it gets no app the task did not name, and asking again ends the task.
+      if move.actions.allSatisfy({ $0.tool == "open_app" && $0.flag != true && opened.contains($0.value ?? "") }) {
+        let names = move.actions.compactMap(\.value).joined(separator: " and ")
+        if lost || Agent.onlyOpens(goal) { return "Opened \(names)." }
+        lost = true
+        log.append("\(names) is already open. Go on with the rest of the task, with look if it is inside the app, or answer done.")
+        continue
+      }
+      if lost, move.actions.contains(where: { $0.tool == "open_app" && !opened.contains($0.value ?? "") && !goal.lowercased().contains(($0.value ?? "").lowercased()) }) {
+        return "Opened \(opened.sorted().joined(separator: " and "))."
       }
 
+      var succeeded = 0
       for action in move.actions {
         try Task.checkCancellation()
         if action.tool == "done" { return action.value ?? "All done." }
@@ -104,6 +117,7 @@ struct Agent {
         do {
           log.append("Did: \(label). \(try await tool.run(action.value, action.flag))")
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
+          succeeded += 1
           // Nothing more was asked, so do not spend another turn finding that out.
           if action.tool == "open_app", action.flag != true, move.actions.count == 1, Agent.onlyOpens(goal) { return "Opened \(action.value ?? "it")." }
         } catch {
@@ -112,6 +126,8 @@ struct Agent {
           break
         }
       }
+      // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
+      if succeeded == move.actions.count, Agent.finishesASum(move.actions) { return "Done. The answer is on the screen." }
     }
     throw Sarvam.Failure("This took more steps than I allow in one go. Try a smaller piece of it.")
   }

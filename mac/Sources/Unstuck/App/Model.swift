@@ -555,6 +555,7 @@ final class Model: AgentUI {
     microphone.close()
     log.notice("question answered")
     set(.thinking, answer)
+    arm() // Answered by click or key, "Hey Unstuck" must still be heard.
     waiting.resume(returning: answer)
   }
 

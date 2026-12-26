@@ -56,6 +56,11 @@ final class Controls {
     guard let value else { return nil }
     let same = labels.indices.filter { labels[$0].lowercased() == value.lowercased() }
     if same.count == 1 { return same[0] }
+    // A chess piece is listed as "white pawn, e2". Its square alone names it.
+    if value.wholeMatch(of: /[a-h][1-8]/) != nil {
+      let onIt = labels.indices.filter { labels[$0].hasSuffix(", \(value)") }
+      if onIt.count == 1 { return onIt[0] }
+    }
     guard value.hasPrefix("#"), let number = Int(value.dropFirst()), labels.indices.contains(number - 1) else { return nil }
     return number - 1
   }
@@ -73,7 +78,7 @@ final class Controls {
     if let front = NSWorkspace.shared.frontmostApplication?.bundleURL?.deletingPathExtension().lastPathComponent,
        !Controls.canControl(front) { return ([], "") }
     var tools = [Tool(name: "look", help: "reads the menus and buttons of the app in front, so that press and type can be used. Use it first whenever the task is to press, type or write something inside an app.") { [unowned self] _, _ in
-      try look()
+      try await look()
     }]
     guard looked else { return (tools, "") }
     read()
@@ -82,14 +87,14 @@ final class Controls {
     tools = []
     tools.append(Tool(
       name: "press",
-      help: "value is one name from CONTROLS, copied exactly, such as Multiply or 7. Presses it. Buttons of one window, such as calculator keys, may all go in actions at once, in order. To play chess you are white and the game on the screen is ready. One move is two actions, each with one name: first press with the piece, value white pawn, e2, then press with the square, value e4. A second move uses another piece, such as white knight, g1 and then f3. Start a new game only when the person asks for a new one. Never guess. If the control is not listed, answer with done and say so.",
+      help: "value is one name from CONTROLS, copied exactly, such as Multiply or 7. Presses it. Buttons of one window, such as calculator keys, may all go in actions at once, in order. To play chess you are white and the game on the screen is ready. One move is two actions: press the square your piece is on, then the square it goes to, such as e2 and then e4, or g1 and then f3. Start a new game only when the person asks for a new one. Never guess. If the control is not listed, answer with done and say so.",
       confirm: { [unowned self] value in
         guard !stale, let i = Controls.index(value, in: list.map(\.label)), Controls.needsYes(list[i].label, inDialog: list[i].inDialog) else { return nil }
         return "Press “\(list[i].label)” in \(app.name)?"
       },
       run: { [unowned self] value, _ in try await press(value) }))
     tools.append(Tool(
-      name: "type", help: "value is the words to type where the cursor is: the person's own words, or what they asked you to write, such as a poem. To choose the place, press a text field first. It does not press Return or send anything.",
+      name: "type", help: "value is the words to type where the cursor is: the person's own words, or what they asked you to write, such as a poem. To choose the place, press a text field first. It does not press Return or send anything. Give the whole text in one go.",
       confirm: { [unowned self] _ in selectionToReplace() ? "Replace the selected text in \(app.name)?" : nil },
       run: { [unowned self] value, _ in try await write(value) }))
     tools.append(Tool(name: "scroll", help: "value is up or down. Scrolls the window in front.") { [unowned self] value, _ in
@@ -99,11 +104,16 @@ final class Controls {
     return (tools, "APP IN FRONT: \(app.name)\nCONTROLS:\n" + names.joined(separator: "\n"))
   }
 
-  private func look() throws -> String {
+  private func look() async throws -> String {
     guard Menus.allowed() else { throw Sarvam.Failure("Turn on Unstuck under Accessibility in Privacy and Security, then ask again.") }
     looked = true
     progress("Looking at the app")
     read()
+    // An app that has only just opened may not have its window yet.
+    for _ in 0..<10 where !list.contains(where: { !$0.label.contains(" > ") }) {
+      try await Task.sleep(for: .milliseconds(300))
+      read()
+    }
     guard let app else { throw Sarvam.Failure("I do not press things in the app that is in front.") }
     guard !list.isEmpty else { throw Sarvam.Failure("I could not find any menus or buttons in \(app.name).") }
     return "Read \(list.count) controls of \(app.name)."
@@ -131,6 +141,7 @@ final class Controls {
       throw Sarvam.Failure("I could not press \(list[i].label).")
     }
     try await Task.sleep(for: .milliseconds(700))
+    if app.name == "Chess" { try await waitForOwnTurn(AXUIElementCreateApplication(app.pid)) }
     // A menu or a new window or sheet leaves the old numbers meaning nothing.
     let now = self.element(AXUIElementCreateApplication(app.pid), kAXFocusedWindowAttribute)
     if list[i].label.contains(" > ") || now.map({ n in window.map { !CFEqual(n, $0) } ?? true }) ?? true || hasSheet(now) {
@@ -151,6 +162,14 @@ final class Controls {
 
   private func hasSheet(_ window: AXUIElement?) -> Bool {
     window.map { children($0).contains { text($0, kAXRoleAttribute) == kAXSheetRole } } ?? false
+  }
+
+  /// Chess ignores a press while the computer is thinking. Its window title says whose move it is.
+  private func waitForOwnTurn(_ app: AXUIElement) async throws {
+    for _ in 0..<40 {
+      guard let now = element(app, kAXFocusedWindowAttribute), text(now, kAXTitleAttribute).contains("Black to Move") else { return }
+      try await Task.sleep(for: .milliseconds(300))
+    }
   }
 
   // MARK: Typing and scrolling

@@ -233,6 +233,7 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(Controls.index("0", in: labels) == nil)
   #expect(Controls.index("Play", in: labels) == nil)
   #expect(Controls.index(nil, in: labels) == nil)
+  #expect(Controls.index("e2", in: ["white pawn, e2", "e4"]) == 0)
 }
 
 @Test func passwordFieldsAreNeverTypedInto() {
@@ -291,4 +292,18 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(!Controls.sameName("e2", "white pawn, e2"))
   #expect(!Controls.sameName("Delete", "All Clear"))
   #expect(!Controls.sameName("", "Equals"))
+}
+
+@Test func aSumEndsAtEquals() {
+  let press = { Action(tool: "press", value: $0, flag: nil) }
+  #expect(Agent.finishesASum([press("7"), press("Equals")]))
+  #expect(!Agent.finishesASum([press("Equals"), press("7")]))
+  #expect(!Agent.finishesASum([]))
+}
+
+@Test func figmaIsOfferedOnlyForDesign() {
+  #expect(Figma.asksForDesign("Design an Instagram poster for our Pongal event"))
+  #expect(Figma.asksForDesign("open pigma and make two posters"))
+  #expect(!Figma.asksForDesign("Open Chess and play. Move the pawn to e4."))
+  #expect(!Figma.asksForDesign("Open the calculator and calculate 25 times 4"))
 }

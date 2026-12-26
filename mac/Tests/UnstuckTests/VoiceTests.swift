@@ -205,3 +205,15 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(Controls.canType(role: "AXTextArea", subrole: ""))
   #expect(Controls.canType(role: "AXTextField", subrole: "AXSearchField"))
 }
+
+@Test func anUnfinishedSentenceIsGivenLonger() {
+  let done = Model.pause(after: "Cut the silences and add captions")
+  #expect(Model.pause(after: "Cut the silences from this clip,") > done)
+  #expect(Model.pause(after: "Cut the silences and") > done)
+}
+
+@Test func exportIsOfferedOnlyWhenSpokenOf() {
+  #expect(Model.asksToExport("Export this timeline"))
+  #expect(Model.asksToExport("save it as an MP4"))
+  #expect(!Model.asksToExport("Cut the silences from this clip, add captions and make it vertical."))
+}

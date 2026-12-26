@@ -31,9 +31,19 @@ final class Model: AgentUI {
   static let hint = "Say \"Hey Unstuck\" and the task you keep avoiding."
   /// Shorter holds than this count as a tap.
   static let tap = Duration.milliseconds(300)
-  /// How long without a new word before a hands-free task is sent.
-  static let pause = Duration.milliseconds(1000)
+  /// How long without a new word before a hands-free task is sent. Longer when the sentence is plainly unfinished.
+  nonisolated static func pause(after words: String) -> Duration {
+    let last = words.lowercased().split(separator: " ").last.map(String.init) ?? ""
+    let unfinished = words.hasSuffix(",") || ["and", "then", "also", "the", "a", "to", "from", "with", "in", "of"].contains(last)
+    return .milliseconds(unfinished ? 2500 : 1500)
+  }
   static let tooSoon = Duration.seconds(3)
+
+  nonisolated static func asksToExport(_ words: String) -> Bool {
+    words.lowercased().split { !$0.isLetter && !$0.isNumber }.contains {
+      ["export", "save", "render", "download", "mp4", "exporting", "saving"].contains(String($0))
+    }
+  }
 
   @ObservationIgnored var showBar: (_ typing: Bool) -> Void = { _ in }
   @ObservationIgnored var hideBar: () -> Void = {}
@@ -354,7 +364,7 @@ final class Model: AgentUI {
     let started = ContinuousClock.now
     Task {
       while turn == mine, phase == .listening {
-        if let last = wordsAt, ContinuousClock.now - last > Model.pause {
+        if let last = wordsAt, ContinuousClock.now - last > Model.pause(after: line) {
           log.notice("pause, send")
           pressedAt = .now - Model.tap
           return release()
@@ -444,7 +454,9 @@ final class Model: AgentUI {
         let resolve = await video.world(importable: files)
         let figma = await canvas.world(words: { self?.said ?? text }, ai: ai)
         let screen = controls.world()
-        return ([openApp] + screen.tools + resolve.tools + figma.tools,
+        // The model likes to export by itself. It is only offered when the person spoke of it.
+        let video = resolve.tools.filter { $0.name != "export" || Model.asksToExport(self?.said ?? text) }
+        return ([openApp] + screen.tools + video + figma.tools,
                 resolve.state + "\n" + figma.state + "\n" + screen.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in

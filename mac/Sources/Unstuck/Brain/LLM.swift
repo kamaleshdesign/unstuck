@@ -74,7 +74,8 @@ enum LLM {
       request.setValue(ai.key, forHTTPHeaderField: "x-api-key")
       request.setValue("2026-10-21", forHTTPHeaderField: "anthropic-version")
     }
-    request.httpBody = try JSONSerialization.data(withJSONObject: body(prompt, ai: ai, plain: plain))
+    let content = try body(prompt, ai: ai, plain: plain)
+    request.httpBody = prompt.job == .move ? try ordered(content) : try JSONSerialization.data(withJSONObject: content)
     return request
   }
 
@@ -136,6 +137,25 @@ enum LLM {
       ] as [String: Any]]
     }
     return body
+  }
+
+  /// The model writes fields in the schema's order, which a Swift dictionary shuffles on every launch.
+  /// It must plan the steps before the actions, and name a tool before its value.
+  static func ordered(_ value: Any) throws -> Data {
+    let first = ["steps", "actions", "title", "done", "tool", "value", "flag"]
+    func rank(_ key: String) -> Int { first.firstIndex(of: key) ?? first.count }
+    func scalar(_ value: Any) throws -> String {
+      String(decoding: try JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed), as: UTF8.self)
+    }
+    func write(_ value: Any) throws -> String {
+      if let object = value as? [String: Any] {
+        let keys = object.keys.sorted { (rank($0), $0) < (rank($1), $1) }
+        return "{" + (try keys.map { try scalar($0) + ":" + write(object[$0]!) }).joined(separator: ",") + "}"
+      }
+      if let list = value as? [Any] { return "[" + (try list.map(write)).joined(separator: ",") + "]" }
+      return try scalar(value)
+    }
+    return Data(try write(value).utf8)
   }
 
   static func text(_ reply: [String: Any], from provider: Provider) -> String? {

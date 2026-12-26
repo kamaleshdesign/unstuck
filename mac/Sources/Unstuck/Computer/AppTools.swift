@@ -3,16 +3,22 @@ import AppKit
 /// Opening apps, and File > New in them.
 enum AppTools {
   @MainActor static func open(_ apps: [String: URL], progress: @escaping @MainActor @Sendable (String) -> Void) -> Tool {
-    Tool(name: "open_app", help: "value is one app name, spelled exactly as in APPS. flag true also makes one new, empty file or window in it.") { value, flag in
-      guard let value, let name = apps.keys.first(where: { $0.lowercased() == value.lowercased() }) else {
-        throw Sarvam.Failure("There is no such app.")
+    Tool(name: "open_app", help: "value is one app name from APPS, never empty. flag is true only when the person asks for a new file, note, document or window, else false.") { value, flag in
+      guard let value, let name = Apps.match(value, in: Array(apps.keys)) else {
+        throw Sarvam.Failure("There is no such app. Put one name from APPS in value.")
       }
+      log.notice("opening \(name, privacy: .public), new file: \(flag == true)")
       progress("Opening \(name)")
       guard let running = await Apps.open(apps[name]!) else { throw Sarvam.Failure("I could not open \(name).") }
       if flag != true {
         // Resolve takes a while before it can be scripted.
         if name.contains("DaVinci") { try await Task.sleep(for: .seconds(15)) }
         return "Opened \(name)."
+      }
+      // The model sometimes asks for a new file when the person only said "open".
+      if name.contains("DaVinci") {
+        try await Task.sleep(for: .seconds(15))
+        return "Opened \(name). Unstuck does not make new files in it."
       }
       guard Menus.canMakeNew(in: name) else { throw Sarvam.Failure("I opened \(name) but cannot make a new file in it yet.") }
       guard Menus.allowed() else { throw Sarvam.Failure("Turn on Unstuck under Accessibility in Privacy and Security, then ask again.") }

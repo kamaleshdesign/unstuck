@@ -159,3 +159,14 @@ final class FakeSaaras: @unchecked Sendable {
     connection.send(content: Data(text.utf8), contentContext: context, completion: .idempotent)
   }
 }
+
+@Test func appNamesAreMatchedOnlyWhenClear() {
+  let apps = ["Adobe Photoshop 2027", "Adobe Creative Cloud", "Google Chrome", "Notes"]
+  #expect(Apps.match("photoshop", in: apps) == "Adobe Photoshop 2027")
+  #expect(Apps.match("Chrome", in: apps) == "Google Chrome")
+  #expect(Apps.match("notes", in: apps) == "Notes")
+  #expect(Apps.match("Adobe", in: apps) == nil)
+  #expect(Apps.match("open_app", in: apps) == nil)
+  #expect(Apps.match("", in: apps) == nil)
+  #expect(!Apps.allowed("Uninstall Adobe Photoshop 2027"))
+}

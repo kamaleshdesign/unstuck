@@ -154,3 +154,8 @@ private func body(_ prompt: Prompt, _ provider: Provider, plain: Bool = false) t
   #expect(LLM.model(ai, .look) == LLM.model(.groq, .look))
   #expect(LLM.model(AI(provider: .sarvam, key: "k"), .move) == "sarvam-105b")
 }
+
+@Test func theModelIsAskedForStepsFirstAndTheToolBeforeItsValue() throws {
+  let data = try LLM.ordered(["flag": true, "value": "a \"b\"", "actions": [1], "tool": "x", "steps": [NSNull()]] as [String: Any])
+  #expect(String(decoding: data, as: UTF8.self) == #"{"steps":[null],"actions":[1],"tool":"x","value":"a \"b\"","flag":true}"#)
+}

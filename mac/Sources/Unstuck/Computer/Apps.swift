@@ -3,11 +3,21 @@ import AppKit
 /// The apps on this Mac that Unstuck may open.
 enum Apps {
   /// Never offered to the model: password managers, the Keychain and payment apps.
-  static let blocked = ["password", "keychain", "1password", "bitwarden", "lastpass", "dashlane", "keepass", "wallet", "bank", "paypal", "paytm", "phonepe"]
+  static let blocked = ["password", "keychain", "1password", "bitwarden", "lastpass", "dashlane", "keepass", "wallet", "bank", "paypal", "paytm", "phonepe", "uninstall"]
 
   static func allowed(_ name: String) -> Bool {
     let n = name.lowercased()
     return !blocked.contains { n.contains($0) }
+  }
+
+  /// The app the person meant: the exact name, or the only one that holds these words,
+  /// so "Photoshop" finds "Adobe Photoshop 2027". Two or more matches is not a match.
+  static func match(_ said: String, in names: [String]) -> String? {
+    let said = said.lowercased()
+    if let exact = names.first(where: { $0.lowercased() == said }) { return exact }
+    guard said.count >= 3 else { return nil }
+    let holding = names.filter { " \($0.lowercased()) ".contains(" \(said) ") }
+    return holding.count == 1 ? holding[0] : nil
   }
 
   /// Name to location.

@@ -141,10 +141,12 @@ final class Controls {
       throw Sarvam.Failure("I could not press \(list[i].label).")
     }
     try await Task.sleep(for: .milliseconds(700))
-    if app.name == "Chess" {
-      try await waitForOwnTurn(AXUIElementCreateApplication(app.pid))
-      // Pressing an empty square is the end of a move. If it is still empty, nothing moved, so never call it done.
-      if list[i].label.wholeMatch(of: /[a-h][1-8]/) != nil, label(of: element) == list[i].label {
+    // The end of a chess move. The computer then thinks and slides its piece for about three seconds,
+    // and a press made during that is lost.
+    if app.name == "Chess", list[i].label.wholeMatch(of: /[a-h][1-8]/) != nil {
+      try await Task.sleep(for: .seconds(4))
+      // Still empty means nothing moved, so never call it done.
+      if label(of: element) == list[i].label {
         stale = true
         throw Sarvam.Failure("The piece did not move. Press its square, then \(list[i].label), again.")
       }
@@ -169,18 +171,6 @@ final class Controls {
 
   private func hasSheet(_ window: AXUIElement?) -> Bool {
     window.map { children($0).contains { text($0, kAXRoleAttribute) == kAXSheetRole } } ?? false
-  }
-
-  /// Chess ignores a press while the computer is thinking. Its window title says whose move it is.
-  private func waitForOwnTurn(_ app: AXUIElement) async throws {
-    var waited = false
-    for _ in 0..<40 {
-      guard let now = element(app, kAXFocusedWindowAttribute), text(now, kAXTitleAttribute).contains("Black to Move") else { break }
-      waited = true
-      try await Task.sleep(for: .milliseconds(300))
-    }
-    // The other side's piece is still sliding, and a press during that is lost.
-    if waited { try await Task.sleep(for: .milliseconds(1500)) }
   }
 
   // MARK: Typing and scrolling

@@ -14,6 +14,8 @@ enum AppTools {
       if flag != true || name == "Chess" {
         // Resolve takes a while before it can be scripted.
         if name.contains("DaVinci") { try await Task.sleep(for: .seconds(15)) }
+        // Chess brings back its board before it takes a press.
+        if name == "Chess" { try await Task.sleep(for: .seconds(3)) }
         return "Opened \(name)."
       }
       // The model sometimes asks for a new file when the person only said "open".

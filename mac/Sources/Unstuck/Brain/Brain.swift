@@ -17,6 +17,7 @@ enum Brain {
     Rules:
     - To design a poster or screen, use design. It asks for missing details itself. If only connect_figma is listed, use it alone first.
     - Do only what the task asks, with only the tools listed. If something cannot be done, say so in done.
+    - A task to only open an app is complete once SO FAR says it opened: answer with done. Use look only when the task says to press, type or change something inside an app.
     - STATE was just read from the Mac and is the truth. Never ask whether an app or project is open, or about anything STATE already says.
     - When the listed tools can do the task, do not ask anything first. Put all of them in actions at once, in the order the person said them.
     - If SO FAR shows a failure that the listed tools cannot get around, answer with done and say plainly what did not work.

@@ -71,8 +71,8 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 
 ## Tamil, Malayalam and Hindi (26 Dec)
 - Tried with Bulbul voices played through the Mac's speakers. No real person has spoken to it
-- Recorded: `dist/ta.mov` (Calculator, 25 x 4 + 68) and `dist/hi.mov` (Chess, pawn to e4 and knight to f3)
-- Malayalam: "open Notes and write a short poem about AI" works by voice, not recorded. It needs an empty Notes folder, so private notes stay off screen. `dist/ml.mov` is the older clip that only opens Calculator
+- Recorded: `dist/ta.mov` (Calculator, 25 x 4 + 68), `dist/ml.mov` (a short poem about AI in TextEdit) and `dist/hi.mov` (Chess, pawn to e4 and knight to f3)
+- Notes was not used for the recording. An earlier test typed poems into a note that already had writing in it, so Unstuck now asks before typing into text it did not write. That question has not been seen by voice
 - "Hey Unstuck" is often missed through the speakers: several takes were lost to it
 - Chess needs four seconds after each move, or the next press is lost while the computer moves
 - A game of chess is only played from the opening position the two moves name. A free game is not tried

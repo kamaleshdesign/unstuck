@@ -224,7 +224,10 @@ final class FakeSaaras: @unchecked Sendable {
 
 @Test func onlyAListedControlCanBePressed() {
   let labels = ["File > New", "View > Zoom In", "Play", "Play"]
-  #expect(Controls.index("2", in: labels) == 1)
+  #expect(Controls.index("#2", in: labels) == 1)
+  #expect(Controls.index("2", in: labels) == nil)
+  #expect(Controls.index("7", in: ["Delete", "7"]) == 1)
+  #expect(Controls.named(["7", "Play", "Play"]) == ["7", "Play (use #2)", "Play (use #3)"])
   #expect(Controls.index("file > new", in: labels) == 0)
   #expect(Controls.index("5", in: labels) == nil)
   #expect(Controls.index("0", in: labels) == nil)
@@ -280,4 +283,12 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(!Agent.onlyOpens("Open Notes and type hello"))
   #expect(!Agent.onlyOpens("open a new note"))
   #expect(!Agent.onlyOpens("I have been avoiding my portfolio. Help me start."))
+}
+
+@Test func pressesOnlyWhatIsStillThere() {
+  #expect(Controls.sameName("white pawn, e2", "white pawn, e2"))
+  #expect(Controls.sameName("New Note", "File > New Note"))
+  #expect(!Controls.sameName("e2", "white pawn, e2"))
+  #expect(!Controls.sameName("Delete", "All Clear"))
+  #expect(!Controls.sameName("", "Equals"))
 }

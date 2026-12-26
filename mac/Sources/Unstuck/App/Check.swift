@@ -106,16 +106,17 @@ enum Check {
 
   static func attempt(_ goal: String) async -> Bool {
     guard let ai = savedAI() else { return false }
-    let apps = Apps.installed().filter { $0.key == "TextEdit" }, controls = Controls()
+    let practice = ["TextEdit", "Calculator", "Notes", "Chess"]
+    let apps = Apps.installed().filter { practice.contains($0.key) }, controls = Controls()
     let agent = Agent(
       ui: Console(),
       world: {
         let front = NSWorkspace.shared.frontmostApplication?.localizedName
-        let screen = front == "TextEdit" ? controls.world() : (tools: [], state: "")
+        let screen = practice.contains(front ?? "") ? controls.world() : (tools: [], state: "")
         return ([AppTools.open(apps) { _ in }] + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in
-        if let last = done.last { print("So far: \(last)") }
+        print("So far: \(done.suffix(6))")
         let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, ai: ai)
         print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "")" })")
         return move

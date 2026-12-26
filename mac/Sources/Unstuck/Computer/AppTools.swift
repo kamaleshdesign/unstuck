@@ -10,7 +10,8 @@ enum AppTools {
       log.notice("opening \(name, privacy: .public), new file: \(flag == true)")
       progress("Opening \(name)")
       guard let running = await Apps.open(apps[name]!) else { throw Sarvam.Failure("I could not open \(name).") }
-      if flag != true {
+      // Chess keeps its board. "Play a game" is not a request to throw it away.
+      if flag != true || name == "Chess" {
         // Resolve takes a while before it can be scripted.
         if name.contains("DaVinci") { try await Task.sleep(for: .seconds(15)) }
         return "Opened \(name)."

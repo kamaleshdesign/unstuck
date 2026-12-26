@@ -17,10 +17,11 @@ final class Controls {
 
   var progress: (String) -> Void = { _ in }
   private var looked = false
-  /// Set after a press: the numbers belong to the screen as it was.
+  /// Set after typing or scrolling, or when a press opened another window: the numbers belong to the screen as it was.
   private var stale = false
   private var app: (name: String, pid: pid_t)?
   private var list: [Control] = []
+  private var window: AXUIElement?
 
   /// Apps that are never read or pressed.
   nonisolated static func canControl(_ name: String) -> Bool {
@@ -49,12 +50,20 @@ final class Controls {
     return own.lowercased().split { !$0.isLetter }.contains { risky.contains(String($0)) }
   }
 
-  /// The number the model gave, or the one control with exactly that label.
+  /// The one control with exactly that name, or the number written as "#3". A bare number is a name,
+  /// so "7" on a calculator is the 7 key and not the seventh control.
   nonisolated static func index(_ value: String?, in labels: [String]) -> Int? {
     guard let value else { return nil }
-    if let number = Int(value) { return labels.indices.contains(number - 1) ? number - 1 : nil }
     let same = labels.indices.filter { labels[$0].lowercased() == value.lowercased() }
-    return same.count == 1 ? same[0] : nil
+    if same.count == 1 { return same[0] }
+    guard value.hasPrefix("#"), let number = Int(value.dropFirst()), labels.indices.contains(number - 1) else { return nil }
+    return number - 1
+  }
+
+  /// The names as the model sees them. Only a name used twice carries its number.
+  nonisolated static func named(_ labels: [String]) -> [String] {
+    let times = Dictionary(labels.map { ($0.lowercased(), 1) }, uniquingKeysWith: +)
+    return labels.enumerated().map { times[$0.element.lowercased()]! > 1 ? "\($0.element) (use #\($0.offset + 1))" : $0.element }
   }
 
   /// The tools and the state for this turn. Nothing is read until the model has asked to look.
@@ -63,29 +72,31 @@ final class Controls {
     // that dropped the rest of the task.
     if let front = NSWorkspace.shared.frontmostApplication?.bundleURL?.deletingPathExtension().lastPathComponent,
        !Controls.canControl(front) { return ([], "") }
-    var tools = [Tool(name: "look", help: "reads the menus and buttons of the app in front, so that press can use them. Use it when the task is to do something inside an app.") { [unowned self] _, _ in
+    var tools = [Tool(name: "look", help: "reads the menus and buttons of the app in front, so that press and type can be used. Use it first whenever the task is to press, type or write something inside an app.") { [unowned self] _, _ in
       try look()
     }]
     guard looked else { return (tools, "") }
     read()
     guard let app, !list.isEmpty else { return (tools, "") }
+    // From here on the list is read afresh every turn. Left on offer, look was asked for again and again.
+    tools = []
     tools.append(Tool(
       name: "press",
-      help: "value is one number from CONTROLS. Presses it. One press at a time: the numbers change afterwards. Never guess. If the control is not listed, answer with done and say so.",
+      help: "value is one name from CONTROLS, copied exactly, such as Multiply or 7. Presses it. Buttons of one window, such as calculator keys, may all go in actions at once, in order. To play chess you are white and the game on the screen is ready. One move is two actions, each with one name: first press with the piece, value white pawn, e2, then press with the square, value e4. A second move uses another piece, such as white knight, g1 and then f3. Start a new game only when the person asks for a new one. Never guess. If the control is not listed, answer with done and say so.",
       confirm: { [unowned self] value in
         guard !stale, let i = Controls.index(value, in: list.map(\.label)), Controls.needsYes(list[i].label, inDialog: list[i].inDialog) else { return nil }
         return "Press “\(list[i].label)” in \(app.name)?"
       },
       run: { [unowned self] value, _ in try await press(value) }))
     tools.append(Tool(
-      name: "type", help: "value is the words to type where the cursor is. To choose the place, press a text field first. It does not press Return or send anything. Type only words the person asked for.",
+      name: "type", help: "value is the words to type where the cursor is: the person's own words, or what they asked you to write, such as a poem. To choose the place, press a text field first. It does not press Return or send anything.",
       confirm: { [unowned self] _ in selectionToReplace() ? "Replace the selected text in \(app.name)?" : nil },
       run: { [unowned self] value, _ in try await write(value) }))
     tools.append(Tool(name: "scroll", help: "value is up or down. Scrolls the window in front.") { [unowned self] value, _ in
       try await scroll(value)
     })
-    let numbered = list.enumerated().map { "\($0.offset + 1) \($0.element.label)\($0.element.inDialog ? " (in a dialog)" : "")" }
-    return (tools, "APP IN FRONT: \(app.name)\nCONTROLS:\n" + numbered.joined(separator: "\n"))
+    let names = zip(Controls.named(list.map(\.label)), list).map { $0 + ($1.inDialog ? " (in a dialog)" : "") }
+    return (tools, "APP IN FRONT: \(app.name)\nCONTROLS:\n" + names.joined(separator: "\n"))
   }
 
   private func look() throws -> String {
@@ -107,8 +118,12 @@ final class Controls {
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid else {
       throw Sarvam.Failure("\(app.name) is no longer in front.")
     }
+    // Only what was listed, and asked about, is pressed: never something that has since taken its place.
+    guard list[i].isField || Controls.sameName(label(of: element), list[i].label) else {
+      stale = true
+      throw Sarvam.Failure("The screen has changed. Choose again from the new list.")
+    }
     progress("Pressing \(list[i].label)")
-    stale = true
     let done = list[i].isField
       ? AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
       : AXUIElementPerformAction(element, kAXPressAction as CFString)
@@ -116,7 +131,26 @@ final class Controls {
       throw Sarvam.Failure("I could not press \(list[i].label).")
     }
     try await Task.sleep(for: .milliseconds(700))
+    // A menu or a new window or sheet leaves the old numbers meaning nothing.
+    let now = self.element(AXUIElementCreateApplication(app.pid), kAXFocusedWindowAttribute)
+    if list[i].label.contains(" > ") || now.map({ n in window.map { !CFEqual(n, $0) } ?? true }) ?? true || hasSheet(now) {
+      stale = true
+    }
     return "Pressed “\(list[i].label)”."
+  }
+
+  /// The listed label of a button, or of a menu item, which is listed with the menus that hold it.
+  nonisolated static func sameName(_ now: String, _ listed: String) -> Bool {
+    let own = listed.components(separatedBy: " > ").last ?? listed
+    return !now.isEmpty && (String(now.prefix(60)) == listed || listed.hasSuffix(own) && now.hasPrefix(own))
+  }
+
+  private func label(of element: AXUIElement) -> String {
+    [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].lazy.map { self.text(element, $0) }.first { !$0.isEmpty } ?? ""
+  }
+
+  private func hasSheet(_ window: AXUIElement?) -> Bool {
+    window.map { children($0).contains { text($0, kAXRoleAttribute) == kAXSheetRole } } ?? false
   }
 
   // MARK: Typing and scrolling
@@ -179,6 +213,7 @@ final class Controls {
   private func read() {
     list = []
     app = nil
+    window = nil
     stale = false
     guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication,
           let name = front.bundleURL?.deletingPathExtension().lastPathComponent, Controls.canControl(name) else { return }
@@ -188,8 +223,14 @@ final class Controls {
     // A whole read never holds the app up for long, however many menus there are.
     let deadline = ContinuousClock.now + .seconds(3)
     if let window = element(root, kAXFocusedWindowAttribute) {
+      self.window = window
       let dialog = [kAXDialogSubrole, kAXSystemDialogSubrole].contains(text(window, kAXSubroleAttribute))
-      walk(window, inDialog: dialog, depth: 0, deadline: deadline)
+      // Under a sheet nothing else can be pressed, so only the sheet is listed.
+      if let sheet = children(window).first(where: { text($0, kAXRoleAttribute) == kAXSheetRole }) {
+        walk(sheet, inDialog: true, depth: 0, deadline: deadline)
+      } else {
+        walk(window, inDialog: dialog, depth: 0, deadline: deadline)
+      }
     }
     if let bar = element(root, kAXMenuBarAttribute) {
       // The first item is the Apple menu, with Shut Down and the like.
@@ -207,8 +248,8 @@ final class Controls {
       if role == "AXWebArea" { continue }
       let pressable = [kAXButtonRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXPopUpButtonRole, kAXMenuButtonRole, kAXDisclosureTriangleRole, "AXLink", "AXTab"]
       if pressable.contains(role), value(child, kAXEnabledAttribute) as? Bool != false {
-        let label = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].lazy.map { self.text(child, $0) }.first { !$0.isEmpty }
-        if let label { list.append(Control(label: String(label.prefix(60)), inDialog: inDialog, element: child)) }
+        let label = self.label(of: child)
+        if !label.isEmpty { list.append(Control(label: String(label.prefix(60)), inDialog: inDialog, element: child)) }
       }
       if Controls.canType(role: role, subrole: text(child, kAXSubroleAttribute)) {
         // Its name only. What is written in it is not read.

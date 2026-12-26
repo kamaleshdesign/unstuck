@@ -59,6 +59,10 @@ final class Controls {
 
   /// The tools and the state for this turn. Nothing is read until the model has asked to look.
   func world() -> (tools: [Tool], state: String) {
+    // Offering look for an app that is never pressed, such as Resolve, only led the model into a loop
+    // that dropped the rest of the task.
+    if let front = NSWorkspace.shared.frontmostApplication?.bundleURL?.deletingPathExtension().lastPathComponent,
+       !Controls.canControl(front) { return ([], "") }
     var tools = [Tool(name: "look", help: "reads the menus and buttons of the app in front, so that press can use them. Use it when the task is to do something inside an app.") { [unowned self] _, _ in
       try look()
     }]

@@ -71,8 +71,9 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 
 ## Tamil, Malayalam and Hindi (26 Dec)
 - Tried with Bulbul voices played through the Mac's speakers. No real person has spoken to it
-- Malayalam works and is recorded in `dist/ml.mov`. One of the two voices tried was taken for Telugu or English, so the reply came in English
-- Tamil opened Notes once through the microphone and was detected as `ta-IN`. No clip: Notes showed private notes, and three tries asking for Chess failed (wake phrase missed twice, no words once)
-- After "Hey Unstuck", a task of three words or fewer may be dropped when the phrase itself is not in what Saaras heard (`Model.heardAfterWaking`). Not proven
-- Hindi is understood from a file but failed all tries through the microphone: the wake phrase was missed, or no words came back. The bar with the talk keys is not tried
+- Recorded: `dist/ta.mov` (Calculator, 25 x 4 + 68) and `dist/hi.mov` (Chess, pawn to e4 and knight to f3)
+- Malayalam: "open Notes and write a short poem about AI" works by voice, not recorded. It needs an empty Notes folder, so private notes stay off screen. `dist/ml.mov` is the older clip that only opens Calculator
+- "Hey Unstuck" is often missed through the speakers: several takes were lost to it
+- Chess needs four seconds after each move, or the next press is lost while the computer moves
+- A game of chess is only played from the opening position the two moves name. A free game is not tried
 - English through the microphone is not tried since these changes

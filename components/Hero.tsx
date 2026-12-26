@@ -1,8 +1,11 @@
+import { REPO } from "./Header";
+
 export default function Hero() {
   return (
     <section className="hero">
-      <p className="tag">For everything left for later</p>
-      <h1>Say the task you keep avoiding</h1>
+      <h1>Say the task. Your Mac starts it.</h1>
+      <p className="lead">Unstuck is a voice agent for your Mac. Say Hey Unstuck, and it opens your apps and edits your video.</p>
+      <a className="pill dark" href={REPO}>See it on GitHub</a>
     </section>
   );
 }

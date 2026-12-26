@@ -24,6 +24,7 @@ export default function Thread({ loops, busy = false, className, level, pull }: 
     let voice = 0, tension = 0, frame = 0, W = 0, H = 0;
 
     const draw = (ms: number) => {
+      if (!W) { frame = 0; return; } // Not laid out yet: there is nothing to draw on.
       const { loops, busy } = now.current, count = loops.length || 1, time = still ? 0 : ms / 1000;
       const l = level?.current ?? 0, p = pull?.current ?? 0;
       voice += (l - voice) * 0.25;

@@ -2,13 +2,15 @@
 
 # Unstuck
 
-Say the task you keep avoiding. Unstuck starts it with you, by voice, on your Mac.
+Say the task you keep avoiding. Unstuck starts it with you, by voice.
+
+**Available for Mac now. Windows and Android versions are planned for the future.**
 
 Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This is an independent project, not an official Sarvam product.
 
 ## What it does
 
-Unstuck is a Mac menu bar app with a small voice bar that floats over your other apps. Say "Hey Unstuck" and your task, or hold control, option and space. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
+Unstuck is a voice app with a small bar that floats over your other apps. Say "Hey Unstuck" and your task, or hold control, option and space. On the Mac it sits in the menu bar. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
 
 | You say | What happens |
 | --- | --- |
@@ -28,7 +30,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | "Hey Unstuck" | Works |
 | Video in DaVinci Resolve | Runs on a test project with a typed task. The full sentence has not been tested by voice |
 | Design in Figma | The drawing code and the Sarvam designs are checked. The plugin has not yet been run inside the Figma desktop app |
-| Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized. Not yet tried on a second Mac |
+| Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized |
 
 ## Sarvam models used
 
@@ -47,12 +49,12 @@ Sarvam is the default. In Settings you can choose another provider and paste its
 | Provider | Thinks and designs with | Hearing and speaking |
 | --- | --- | --- |
 | Sarvam (default) | Sarvam-105B | Saaras and Bulbul |
-| OpenAI | GPT-6.1 Terra, GPT-6.2 Sol for design | Your Mac |
-| Claude | Claude Haiku 5.5, Claude Sonnet 5.6 for design | Your Mac |
-| Gemini | Gemini 3.8 Flash | Your Mac |
-| Groq | GPT-OSS 120B, Qwen 3.8 27B for the picture check | Your Mac |
-| NVIDIA | Nemotron 3 Super, Nemotron 3.5 Super VL for the picture check | Your Mac |
-| Ollama | `gpt-oss:20b` on your Mac, or the model you name | Your Mac |
+| OpenAI | GPT-6.1 Terra, GPT-6.2 Sol for design | Built into macOS |
+| Claude | Claude Haiku 5.5, Claude Sonnet 5.6 for design | Built into macOS |
+| Gemini | Gemini 3.8 Flash | Built into macOS |
+| Groq | GPT-OSS 120B, Qwen 3.8 27B for the picture check | Built into macOS |
+| NVIDIA | Nemotron 3 Super, Nemotron 3.5 Super VL for the picture check | Built into macOS |
+| Ollama | `gpt-oss:20b` on your Mac, or the model you name | Built into macOS |
 
 Cost and limits:
 
@@ -69,7 +71,7 @@ The other providers are covered by unit tests only. None has been run for real y
 
 You need:
 
-- An Apple silicon Mac with macOS 15 or later
+- For the Mac version: macOS 15 or later on Apple silicon
 - A [Sarvam API key](https://dashboard.sarvam.ai). A build from this code also works with another provider instead, listed above
 
 ### Download

@@ -43,6 +43,7 @@ struct Agent {
     var log: [String] = []
     var seen: [String: Int] = [:]
     var refused: Set<String> = []
+    var opened: Set<String> = []
     func repeated(_ key: String) throws {
       seen[key, default: 0] += 1
       if seen[key]! > 3 { throw Sarvam.Failure("I kept trying the same thing and it did not work. Try saying the task another way.") }
@@ -54,6 +55,12 @@ struct Agent {
       try Task.checkCancellation()
       if !move.steps.isEmpty { ui.steps(Array(move.steps.prefix(4))) }
       if move.actions.isEmpty { try repeated("nothing"); continue }
+
+      // Asking only to open what is already open means the model has lost its place. Stop there,
+      // before it goes on to something the person never asked for.
+      if !move.actions.isEmpty, move.actions.allSatisfy({ $0.tool == "open_app" && $0.flag != true && opened.contains($0.value ?? "") }) {
+        return "Opened \(move.actions.compactMap(\.value).joined(separator: " and "))."
+      }
 
       for action in move.actions {
         try Task.checkCancellation()
@@ -88,6 +95,7 @@ struct Agent {
         }
         do {
           log.append("Did: \(label). \(try await tool.run(action.value, action.flag))")
+          if action.tool == "open_app", let app = action.value { opened.insert(app) }
         } catch {
           try Task.checkCancellation()
           log.append("Failed: \(label) (\((error as? Sarvam.Failure)?.errorDescription ?? "it did not work"))")

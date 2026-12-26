@@ -106,8 +106,11 @@ final class Saaras: Sendable {
           second?.cancel()
         }
         defer { tooLong.cancel() }
-        let named = (try? await second?.value)?.language
+        var named: String?
+        do { named = try await second?.value.language }
+        catch { log.error("could not get the language: \(error.localizedDescription, privacy: .public)") }
         try Task.checkCancellation()
+        if detect { log.notice("language: socket \(language ?? "none", privacy: .public), second \(named ?? "none", privacy: .public)") }
         detected.withLock { $0 = named ?? language }
         return words
       } catch {

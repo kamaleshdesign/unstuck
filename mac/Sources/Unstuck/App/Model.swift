@@ -325,7 +325,7 @@ final class Model: AgentUI {
         log.notice("sent \(self.chunks) pieces of audio, loudest \(self.peak, format: .fixed(precision: 2))")
         if chunks == 0 { throw Sarvam.Failure("The microphone sent no sound. Check the input in System Settings, Sound.") }
         let heard = try await hearing.finish()
-        let final = woken ? WakePhrase.after(heard) ?? heard : heard
+        let final = woken ? WakePhrase.removed(from: heard) : heard
         arm()
         log.notice("heard \(final.count) characters")
         try Task.checkCancellation()

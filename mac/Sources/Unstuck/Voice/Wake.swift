@@ -18,6 +18,19 @@ enum WakePhrase {
     }
     return found.map { words.dropFirst($0).joined(separator: " ") }
   }
+
+  /// The task without the phrase. A translation may move "Unstuck" further in,
+  /// as in "Hey, open the Unstuck calculator."
+  static func removed(from text: String) -> String {
+    if let rest = after(text) { return rest }
+    var words = text.split(whereSeparator: \.isWhitespace).map(String.init)
+    let plain = { (word: String) in word.lowercased().filter(\.isLetter) }
+    let single = Set(names.filter { $0.count == 1 }.map { $0[0] })
+    guard let first = words.first, greetings.contains(plain(first)), words.contains(where: { single.contains(plain($0)) }) else { return text }
+    words.removeFirst()
+    words.removeAll { single.contains(plain($0)) }
+    return words.joined(separator: " ")
+  }
 }
 
 /// Speech recognition that stays on this Mac. Nothing heard here is sent anywhere.

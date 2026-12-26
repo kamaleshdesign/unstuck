@@ -250,3 +250,25 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(Model.asksToExport("save it as an MP4"))
   #expect(!Model.asksToExport("Cut the silences from this clip, add captions and make it vertical."))
 }
+
+@Test func takesTheWakePhraseOutOfATranslation() {
+  #expect(WakePhrase.removed(from: "Hey, open the Unstuck calculator.") == "open the calculator.")
+  #expect(WakePhrase.removed(from: "Hey Unstuck, open notes.") == "open notes.")
+  #expect(WakePhrase.removed(from: "open the calculator") == "open the calculator")
+  #expect(WakePhrase.removed(from: "I feel unstuck today") == "I feel unstuck today")
+}
+
+@Test @MainActor func stopsWhenOnlyAskedToOpenTheSameAppAgain() async throws {
+  final class Silent: AgentUI {
+    func steps(_ steps: [Step]) {}
+    func status(_ text: String) {}
+    func ask(_ question: String) async throws -> String { "no" }
+  }
+  var opened: [String] = []
+  let agent = Agent(
+    ui: Silent(),
+    world: { ([Tool(name: "open_app", help: "") { value, _ in opened.append(value ?? ""); return "Opened." }], "") },
+    decide: { _, done, _, _ in Move(steps: [], actions: [Action(tool: "open_app", value: done.count < 2 ? "Calculator" : "Figma")]) })
+  #expect(try await agent.run("open Calculator") == "Opened Calculator.")
+  #expect(opened == ["Calculator"])
+}

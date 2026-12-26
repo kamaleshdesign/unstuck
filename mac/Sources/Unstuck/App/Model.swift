@@ -449,6 +449,10 @@ final class Model: AgentUI {
       },
       decide: { [weak self] goal, done, state, tools in
         self?.status("Thinking about the next step")
+        // What went wrong, or what was pressed, so a failed task can be traced. Never the words typed.
+        if let last = done.last, !last.hasPrefix("Failed: type"), !last.hasPrefix("Did: type"), !last.hasPrefix("You asked"), !last.hasPrefix("The person answered") {
+          log.notice("so far: \(last, privacy: .public)")
+        }
         let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, ai: ai)
         log.notice("actions: \(move.actions.map(\.tool).joined(separator: ", "), privacy: .public)")
         return move

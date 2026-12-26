@@ -32,7 +32,7 @@ final class Model: AgentUI {
   /// Shorter holds than this count as a tap.
   static let tap = Duration.milliseconds(300)
   /// How long without a new word before a hands-free task is sent.
-  static let pause = Duration.milliseconds(1800)
+  static let pause = Duration.milliseconds(1000)
   static let tooSoon = Duration.seconds(3)
 
   @ObservationIgnored var showBar: (_ typing: Bool) -> Void = { _ in }
@@ -453,7 +453,9 @@ final class Model: AgentUI {
         if let last = done.last, !last.hasPrefix("Failed: type"), !last.hasPrefix("Did: type"), !last.hasPrefix("You asked"), !last.hasPrefix("The person answered") {
           log.notice("so far: \(last, privacy: .public)")
         }
+        let asked = ContinuousClock.now
         let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, ai: ai)
+        log.notice("model took \((ContinuousClock.now - asked).formatted(.units(allowed: [.seconds], fractionalPart: .show(length: 1))), privacy: .public)")
         log.notice("actions: \(move.actions.map(\.tool).joined(separator: ", "), privacy: .public)")
         return move
       })

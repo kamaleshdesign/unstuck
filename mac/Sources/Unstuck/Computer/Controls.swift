@@ -254,6 +254,10 @@ final class Controls {
   /// What would be sent to the model for the app now in front. Presses nothing.
   func listing() -> String {
     looked = true
-    return world().state
+    let state = world().state
+    var settable = DarwinBoolean(false)
+    guard let app, let focus = element(AXUIElementCreateApplication(app.pid), kAXFocusedUIElementAttribute) else { return state + "\nNo element has the cursor." }
+    AXUIElementIsAttributeSettable(focus, kAXSelectedTextAttribute as CFString, &settable)
+    return state + "\nCursor in: \(text(focus, kAXRoleAttribute)) \(text(focus, kAXSubroleAttribute)), words can be put there: \(settable.boolValue)"
   }
 }

@@ -3,6 +3,7 @@ import Get from "@/components/Get";
 import Header, { REPO } from "@/components/Header";
 import Hero from "@/components/Hero";
 import MacStage from "@/components/MacStage";
+import Models from "@/components/Models";
 import YesCard from "@/components/YesCard";
 
 export default function Home() {
@@ -14,6 +15,7 @@ export default function Home() {
         <Hero />
         <MacStage />
         <YesCard />
+        <Models />
         <Get />
       </main>
       <footer className="foot">

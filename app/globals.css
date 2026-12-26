@@ -105,19 +105,16 @@ a { color: inherit; }
 .vline[data-speaking=true] { font: 340 1.0625rem/1.25 var(--serif); }
 .vend { display: grid; place-items: center; height: 34px; border-radius: 99px; font-size: .8125rem; font-weight: 500; color: var(--soft); background: var(--mist); }
 .vend[data-busy=true] { color: #fff; background: var(--stop); }
-.again { min-height: 44px; color: var(--ink); }
-@media (min-width: 900px) {
-  .again { position: absolute; right: 20px; bottom: 20px; }
-}
+.again { display: flex; margin: 16px auto 0; color: var(--ink); }
 .scene + .scene { margin-top: 24px; }
 .macdesk { display: flex; justify-content: center; width: 100%; }
-/* Roomy screens: the Mac stays put and the sentences are said to it one after another. */
-.macstage[data-sticky=true] .macpin { position: sticky; top: 76px; height: calc(100svh - 88px); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.macstage[data-sticky=true] .scene { grid-area: 1 / 1; margin: 0; min-height: 0; }
-.macstage[data-sticky=true] .mac { height: 100%; justify-content: center; padding: 34px 0 12px; }
-.macstage[data-sticky=true] .macmenu { position: absolute; top: 0; left: 0; right: 0; }
-.macstage[data-sticky=true] .scene[data-active=false] .mac { visibility: hidden; }
-.macstage[data-sticky=true] .scene[data-active=true] .mac > :not(.macmenu) { animation: reveal .35s; }
+/* One Mac: the scenes lie on top of each other and the one being said is shown. */
+.macstage[data-one=true] .macpin { display: grid; grid-template-columns: minmax(0, 1fr); }
+.macstage[data-one=true] .scene { grid-area: 1 / 1; margin: 0; }
+.macstage[data-one=true] .mac { height: 100%; justify-content: center; padding: 42px 0 20px; }
+.macstage[data-one=true] .macmenu { position: absolute; top: 0; left: 0; right: 0; }
+.macstage[data-one=true] .scene[data-active=false] .mac { visibility: hidden; }
+.macstage[data-one=true] .scene[data-active=true] .mac > :not(.macmenu) { animation: reveal .35s; }
 .notes, .design { width: min(720px, 100% - 28px); padding: 0 14px 14px; border-radius: 18px; color: var(--ink); background: #fff; box-shadow: 0 30px 60px -24px rgb(10 10 50 / .6); }
 .notes, .design .designbody { --tall: clamp(210px, 100svh - 480px, 330px); }
 .notes { opacity: 0; transform: translateY(24px) scale(.94); }
@@ -166,10 +163,32 @@ a { color: inherit; }
 .get { display: flex; flex-direction: column; align-items: center; gap: 24px; max-width: 1240px; margin: clamp(96px, 16vh, 180px) auto 0; padding: 0 24px; text-align: center; }
 .get h2 { font-size: clamp(2rem, 4.4vw, 3.5rem); max-width: 15em; }
 .get p { max-width: 36em; font-size: 1.0625rem; color: var(--soft); text-wrap: pretty; }
-.get .models { margin-top: 24px; color: var(--ink); }
+.install { max-width: 36em; margin: 0; padding-left: 1.4em; text-align: left; color: var(--soft); }
+.install li + li { margin-top: 6px; }
+/* The three Sarvam models */
+.models { max-width: 1240px; margin: clamp(96px, 16vh, 180px) auto 0; padding: 0 32px; }
+.models > h2 { font-size: clamp(2.2rem, 4vw, 3.375rem); line-height: 1.1; text-align: center; }
+.modelgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 48px; }
+.tile { position: relative; display: grid; place-items: center; overflow: hidden; height: 230px; border-radius: 12px; color: #fff; }
+.tile::after { content: ""; position: absolute; inset: 0; opacity: .3; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.rosette { display: block; width: 112px; }
+.rosette.far { position: absolute; width: 470px; opacity: .24; }
+.far path { stroke-width: .4; }
+.far circle { display: none; }
+.hear { background: radial-gradient(circle at 50% 55%, #9fb4ff, #a89be8 60%, #d3a9d9); }
+.think { background: radial-gradient(circle at 50% 50%, #f0a35c, #dd6c3c 65%, #c9603f); }
+.talk { background: radial-gradient(circle at 50% 0, #9ccb55, #b7d3a0 45%, #a9c3d8); }
+.modelgrid h3 { font-size: 1.375rem; font-weight: 500; letter-spacing: -.02em; margin: 22px 0 6px; }
+.modelgrid p { color: var(--soft); min-height: 3.1em; }
+.modelgrid ul { list-style: none; margin: 14px 0 0; padding: 0; }
+.modelgrid li { padding: 13px 0; border-top: 1px solid var(--rule); }
 .footrow a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 500; }
 @media (max-width: 860px) {
   .charge { grid-template-columns: minmax(0, 1fr); padding: 0 18px; }
+  .models { padding: 0 18px; }
+  .modelgrid { grid-template-columns: minmax(0, 1fr); margin-top: 32px; }
+  .tile { height: 200px; }
+  .modelgrid p { min-height: 0; }
   .footrow { flex-direction: column; gap: 8px; padding: 32px 18px 12px; }
 }
 @media (max-width: 560px) {
@@ -184,9 +203,6 @@ a { color: inherit; }
   .vmain { gap: 8px; padding: 8px 10px; }
   .vsteps { margin: 0 4px 8px; padding: 8px 10px; }
   .editor { padding: 0 8px 8px; }
-}
-@media (prefers-reduced-motion: reduce), (scripting: none) {
-  .again { display: none; }
 }
 /* Until the page is running, keep the finished picture out of sight, so it does not flash before playing. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {

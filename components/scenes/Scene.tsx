@@ -1,5 +1,10 @@
+"use client";
+import { createContext, useContext, useEffect } from "react";
 import VoiceBar from "../VoiceBar";
 import type { useScene } from "./useScene";
+
+/** Lets the Mac know when the sentence on screen has been carried out. */
+export const Finished = createContext<() => void>(() => {});
 
 type Props = {
   scene: ReturnType<typeof useScene>; active: boolean;
@@ -17,7 +22,9 @@ type Props = {
 
 /** One sentence said to the drawn Mac, and what the Mac does with it. */
 export default function Scene({ scene, active, steps, done, lines, spoken, summary, children }: Props) {
-  const { words, at, said, ready, last, level, bar, play } = scene;
+  const { words, at, said, ready, last, level, bar } = scene;
+  const finished = useContext(Finished);
+  useEffect(() => { if (ready && active && at === last) finished(); }, [ready, active, at, last, finished]);
   return (
     <figure className="scene" data-at={at} data-ready={ready} data-active={active}>
       <div className="mac">
@@ -32,7 +39,6 @@ export default function Scene({ scene, active, steps, done, lines, spoken, summa
             loops={steps.map((title, i) => ({ id: title, done: i < done }))} level={level}
           />
         </div>
-        <button type="button" className="pill light again" onClick={play}>Play again</button>
       </div>
       <figcaption className="sr">{summary}</figcaption>
     </figure>

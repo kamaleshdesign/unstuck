@@ -1,41 +1,52 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FIGMA_PROVEN } from "./flags";
 import OpenApp from "./scenes/OpenApp";
 import Poster from "./scenes/Poster";
+import { Finished } from "./scenes/Scene";
 import Video from "./scenes/Video";
 
 const SCENES = [OpenApp, Video, ...(FIGMA_PROVEN ? [Poster] : [])];
-/** Room for the Mac to stay put while the page scrolls. Smaller screens get the scenes one below another. */
-const ROOMY = "(min-width: 900px) and (min-height: 700px) and (prefers-reduced-motion: no-preference)";
+/** How long a result stays before the next sentence is said. */
+const PAUSE = 1600;
 
-/** The drawn Mac that obeys a voice. Everything the page says about features is shown here. */
+/**
+ * The drawn Mac that obeys a voice. One Mac carries out the sentences one after another, like a video.
+ * Without motion or without JavaScript they are stacked, each showing its result.
+ */
 export default function MacStage() {
-  const box = useRef<HTMLElement>(null);
-  const [sticky, setSticky] = useState(false);
+  const [one, setOne] = useState(false);
   const [on, setOn] = useState(0);
+  const [done, setDone] = useState(false);
+  const [run, setRun] = useState(0);
 
   useEffect(() => {
-    const roomy = matchMedia(ROOMY);
-    // One scene for each screenful of scrolling.
-    const scroll = () => {
-      const r = box.current!.getBoundingClientRect(), travel = r.height - innerHeight;
-      const part = travel > 0 ? Math.min(0.999, Math.max(0, -r.top / travel)) : 0;
-      setOn(Math.floor(part * SCENES.length));
-    };
-    const fit = () => { setSticky(roomy.matches); scroll(); };
+    const moving = matchMedia("(prefers-reduced-motion: no-preference)");
+    const fit = () => setOne(moving.matches);
     fit();
-    roomy.addEventListener("change", fit);
-    addEventListener("scroll", scroll, { passive: true });
-    return () => { roomy.removeEventListener("change", fit); removeEventListener("scroll", scroll); };
+    moving.addEventListener("change", fit);
+    return () => moving.removeEventListener("change", fit);
   }, []);
 
+  useEffect(() => {
+    if (!one || !done || on === SCENES.length - 1) return;
+    const next = setTimeout(() => { setDone(false); setOn(on + 1); }, PAUSE);
+    return () => clearTimeout(next);
+  }, [one, done, on]);
+
+  const finished = useCallback(() => setDone(true), []);
+  // Starting over is a fresh set of scenes.
+  const again = () => { setOn(0); setDone(false); setRun(run + 1); };
+
   return (
-    <section ref={box} className="macstage" data-sticky={sticky} style={sticky ? { height: `${SCENES.length * 100}svh` } : undefined} aria-labelledby="macstage-title">
+    <section className="macstage" data-one={one} aria-labelledby="macstage-title">
       <h2 id="macstage-title" className="sr">What Unstuck does</h2>
-      <div className="macpin">
-        {SCENES.map((Say, i) => <Say key={i} active={!sticky || i === on} />)}
-      </div>
+      <Finished value={finished}>
+        <div className="macpin" key={run}>
+          {SCENES.map((Say, i) => <Say key={i} active={!one || i === on} />)}
+        </div>
+      </Finished>
+      {one && <button type="button" className="pill light again" onClick={again}>Play again</button>}
     </section>
   );
 }

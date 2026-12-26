@@ -24,16 +24,27 @@ struct SettingsView: View {
           .foregroundStyle(Theme.soft)
       }
 
-      section("Your Sarvam key") {
+      section("AI provider") {
+        Picker("AI provider", selection: Binding(get: { model.provider }, set: { new in model.setProvider(new); key = ""; keyNote = "" })) {
+          ForEach(Provider.allCases) { Text($0.name).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        note(model.provider == .sarvam ? "Sarvam thinks, hears and speaks."
+             : "\(model.provider.name) thinks and designs. Your Mac hears and speaks, which is less accurate. Your task as text, app, file and layer names and a picture of your design are sent to \(model.provider.company).")
+      }
+
+      section("Your \(model.provider.name) key") {
         HStack {
           SecureField(saved ? "A key is saved. Paste to replace it" : "Paste your key", text: $key)
             .textFieldStyle(.roundedBorder)
             .onSubmit(save)
-            .accessibilityLabel("Sarvam key")
+            .accessibilityLabel("\(model.provider.name) key")
           Button("Save", action: save).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
           if saved { Button("Remove") { if model.saveKey("") { keyNote = "Key removed." } } }
         }
         note(keyNote.isEmpty ? "Kept in your macOS Keychain and nowhere else." : keyNote)
+        Link("Get a \(model.provider.name) key", destination: model.provider.keyPage).font(Theme.sans(12))
       }
 
       section("Microphone") {
@@ -51,7 +62,7 @@ struct SettingsView: View {
 
       section("Hands free") {
         Toggle("Listen for \"Hey Unstuck\"", isOn: Binding(get: { model.handsFree }, set: { on in model.setHandsFree(on) }))
-        note("Say \"Hey Unstuck\" and your task, then stop talking. The microphone stays on while this is ticked. Those words are recognized on your Mac, and nothing goes to Sarvam until you have said them.")
+        note("Say \"Hey Unstuck\" and your task, then stop talking. The microphone stays on while this is ticked. Those words are recognized on your Mac, and nothing goes to \(model.provider.company) until you have said them.")
       }
 
       section("Talk keys") {

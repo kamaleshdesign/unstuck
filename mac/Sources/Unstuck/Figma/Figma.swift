@@ -29,7 +29,7 @@ final class Figma {
   }
 
   /// The tools that can work now, and what the model should know. `words` is what the person said.
-  func world(words: @escaping @MainActor () -> String, key: String) async -> (tools: [Tool], state: String) {
+  func world(words: @escaping @MainActor () -> String, ai: AI) async -> (tools: [Tool], state: String) {
     guard server.connected else {
       let connect = Tool(name: "connect_figma", help: "opens Figma and waits for the Unstuck plugin. Use it first when something must be designed.") { [unowned self] _, _ in
         try await self.connect()
@@ -41,11 +41,11 @@ final class Figma {
     if let selected = status?.selected, !selected.isEmpty { state += " Selected layers: \(selected.joined(separator: ", "))." }
 
     var tools = [Tool(name: "design", help: "makes a new design from the person's words. flag true when it is one more option beside an earlier one.") { [unowned self] _, flag in
-      try await design(words: words, another: flag ?? false, colours: status?.colours ?? [], key: key)
+      try await design(words: words, another: flag ?? false, colours: status?.colours ?? [], ai: ai)
     }]
     if status?.made == true || status?.selected.isEmpty == false {
       tools.append(Tool(name: "change_design", help: "value says what to change in the selected layers or the last design, such as a bigger title or another colour.") { [unowned self] value, _ in
-        try await change(value ?? words(), words: words(), key: key)
+        try await change(value ?? words(), words: words(), ai: ai)
       })
     }
     return (tools, state)
@@ -63,7 +63,7 @@ final class Figma {
     throw Sarvam.Failure("The plugin did not connect. In Figma, run Unstuck under Plugins, Development, and type the code from Settings.")
   }
 
-  private func design(words: @MainActor () -> String, another: Bool, colours: [String], key: String) async throws -> String {
+  private func design(words: @MainActor () -> String, another: Bool, colours: [String], ai: AI) async throws -> String {
     let pictures = Figma.pictures(for: words())
     var extra = ""
     if !colours.isEmpty { extra += "\nThe file's own colours, use these first: \(colours.joined(separator: ", "))" }
@@ -82,7 +82,7 @@ final class Figma {
     }
     let said = "\(words())\n\(answered)"
     progress("Designing")
-    let made = try await Designer.design("\(said)\(extra)", key: key)
+    let made = try await Designer.design("\(said)\(extra)", ai: ai)
 
     /// The colour the person named stays the background, whatever the model wrote.
     func held(_ d: Design) -> Design {
@@ -93,7 +93,7 @@ final class Figma {
     var (design, problems) = held(made).checked(words: said)
     if !problems.isEmpty {
       log.notice("design sent back, \(problems.count) problems")
-      let second = try await Designer.design("\(said)\(extra)\nFix these in your design:\n\(problems.joined(separator: "\n"))", key: key)
+      let second = try await Designer.design("\(said)\(extra)\nFix these in your design:\n\(problems.joined(separator: "\n"))", ai: ai)
       (design, problems) = held(second).checked(words: said)
     }
     design = design.withoutBadText(words: said)
@@ -105,12 +105,12 @@ final class Figma {
     do {
       progress("Checking the design")
       let shot = try await call(["op": "picture", "id": drawn.id], as: Picture.self)
-      let faults = try await Designer.problems(png: shot.png, key: key)
+      let faults = try await Designer.problems(png: shot.png, ai: ai)
       if !faults.isEmpty {
         log.notice("design check found \(faults.count) faults")
         progress("Fixing \(faults.count == 1 ? "one thing" : "\(faults.count) things")")
         let tree = String(data: try JSONEncoder().encode(design), encoding: .utf8) ?? ""
-        let fixed = try await Designer.design("\(said)\(extra)\nYour design was:\n\(tree)\nWhen drawn it had these faults. Return the whole corrected design:\n\(faults.joined(separator: "\n"))", key: key)
+        let fixed = try await Designer.design("\(said)\(extra)\nYour design was:\n\(tree)\nWhen drawn it had these faults. Return the whole corrected design:\n\(faults.joined(separator: "\n"))", ai: ai)
         let (better, left) = held(fixed).checked(words: said)
         if left.isEmpty { drawn = try await draw(better, pictures: pictures, replace: drawn.id) }
       }
@@ -133,11 +133,11 @@ final class Figma {
     return try await call(job, as: Drawn.self)
   }
 
-  private func change(_ wanted: String, words: String, key: String) async throws -> String {
+  private func change(_ wanted: String, words: String, ai: AI) async throws -> String {
     progress("Reading the design")
     let layers = String(data: try await server.run(["op": "read"]), encoding: .utf8) ?? ""
     progress("Changing it")
-    var changes = try await Designer.changes(wanted, layers: layers, key: key)
+    var changes = try await Designer.changes(wanted, layers: layers, ai: ai)
     changes = changes.map { c in
       var c = c
       c.color = Design.hex(c.color); c.color2 = Design.hex(c.color2)

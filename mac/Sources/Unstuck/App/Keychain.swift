@@ -1,17 +1,17 @@
 import Foundation
 import Security
 
-/// The Sarvam key lives in the macOS Keychain and nowhere else.
+/// API keys live in the macOS Keychain and nowhere else, one for each provider.
 enum Keychain {
-  private static var query: [String: Any] { [
+  static func query(_ provider: Provider) -> [String: Any] { [
     kSecClass as String: kSecClassGenericPassword,
     kSecAttrService as String: "com.kamalesh.unstuck",
-    kSecAttrAccount as String: "sarvam-api-key",
+    kSecAttrAccount as String: provider.account,
   ] }
 
   /// This can wait on a macOS dialog, so never call it from the main thread of the app.
-  static func readKey() -> String? {
-    var q = query
+  static func readKey(_ provider: Provider) -> String? {
+    var q = query(provider)
     q[kSecReturnData as String] = true
     var out: CFTypeRef?
     guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
@@ -20,11 +20,11 @@ enum Keychain {
 
   /// An empty string removes the key.
   @discardableResult
-  static func saveKey(_ key: String) -> Bool {
-    SecItemDelete(query as CFDictionary)
+  static func saveKey(_ key: String, for provider: Provider) -> Bool {
+    SecItemDelete(query(provider) as CFDictionary)
     let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
     if key.isEmpty { return true }
-    var q = query
+    var q = query(provider)
     q[kSecValueData as String] = Data(key.utf8)
     return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
   }

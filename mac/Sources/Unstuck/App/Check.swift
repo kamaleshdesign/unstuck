@@ -14,6 +14,38 @@ let log = Logger(subsystem: "com.kamalesh.unstuck", category: "voice")
 /// Start it with `open`, so macOS asks Unstuck itself for permission.
 @MainActor
 enum Check {
+  /// The chosen provider and its saved key.
+  private static func savedAI() -> AI? {
+    let provider = Provider.saved
+    guard let key = Keychain.readKey(provider) else { print("No \(provider.name) key is saved."); return nil }
+    return AI(provider: provider, key: key)
+  }
+
+  /// Hears a recording and speaks one sentence with the Mac itself, as used without Sarvam. Needs no key.
+  static func macVoice(_ path: String) async -> Bool {
+    guard await OnDevice.allow() else { print("Speech recognition is not allowed."); return false }
+    guard let wav = try? Data(contentsOf: URL(fileURLWithPath: path)), let at = wav.range(of: Data("data".utf8)) else {
+      print("Give a 16 kHz mono 16-bit WAV file."); return false
+    }
+    let pcm = Data(wav[(at.upperBound + 4)...])
+    do {
+      var partials = 0
+      let session = MacHearing { _ in partials += 1 }
+      for start in stride(from: 0, to: pcm.count, by: 3200) {
+        session.send(pcm.subdata(in: start..<min(start + 3200, pcm.count)))
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      print("The Mac heard: \(try await session.finish())")
+      print("Live partials: \(partials)")
+      try await MacVoice().speak("The check is done.")
+      print("The Mac voice spoke.")
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   static func wake(_ path: String) async -> Bool {
     guard await OnDevice.allow() else { print("Speech recognition is not allowed."); return false }
     guard let recognizer = OnDevice.recognizer(), let wav = try? Data(contentsOf: URL(fileURLWithPath: path)),
@@ -37,7 +69,7 @@ enum Check {
   }
 
   static func ask(_ text: String) async -> Bool {
-    guard let key = Keychain.readKey() else { print("No key is saved."); return false }
+    guard let ai = savedAI() else { return false }
     do {
       // The real state of Resolve, but nothing is run: only the first move is printed.
       let video = Video()
@@ -47,7 +79,7 @@ enum Check {
       print("Tools: \(tools.map(\.name).joined(separator: ", "))")
       print(resolve.state)
       let start = Date()
-      let move = try await Brain.decide(goal: text, log: [], state: resolve.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"), tools: tools, key: key)
+      let move = try await Brain.decide(goal: text, log: [], state: resolve.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"), tools: tools, ai: ai)
       print("Steps: \(move.steps.map(\.title))")
       print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "") \($0.flag.map(String.init) ?? "")" })")
       print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
@@ -61,7 +93,7 @@ enum Check {
   /// Runs a whole task without the microphone, answering no to every question.
   /// For testing, so it only works while the test project is open.
   static func task(_ goal: String) async -> Bool {
-    guard let key = Keychain.readKey() else { print("No key is saved."); return false }
+    guard let ai = savedAI() else { return false }
     let video = Video()
     let first = await video.world(importable: [:])
     guard first.state.contains("project: Unstuck Test.") else { print("Open the Unstuck Test project first."); return false }
@@ -77,7 +109,7 @@ enum Check {
       },
       decide: { goal, done, state, tools in
         if let last = done.last { print("So far: \(last)") }
-        let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, key: key)
+        let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, ai: ai)
         print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "") \($0.flag.map(String.init) ?? "")" })")
         return move
       })
@@ -101,9 +133,9 @@ enum Check {
 
   /// Prints the design the model makes for a sentence, after the checks. Draws nothing.
   static func design(_ words: String) async -> Bool {
-    guard let key = Keychain.readKey() else { print("No key is saved."); return false }
+    guard let ai = savedAI() else { return false }
     do {
-      let made = try await Designer.design(words, key: key)
+      let made = try await Designer.design(words, ai: ai)
       let (design, problems) = made.checked(words: words)
       problems.forEach { print("Problem: \($0)") }
       print(String(data: try JSONEncoder().encode(design.withoutBadText(words: words)), encoding: .utf8)!)
@@ -115,7 +147,7 @@ enum Check {
   }
 
   static func run(_ path: String) async -> Bool {
-    guard let key = Keychain.readKey() else { print("No key is saved."); return false }
+    guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
     guard let wav = try? Data(contentsOf: URL(fileURLWithPath: path)), let at = wav.range(of: Data("data".utf8)) else {
       print("Give a 16 kHz mono 16-bit WAV file."); return false
     }

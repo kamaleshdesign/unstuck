@@ -40,12 +40,25 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 
 A finished design is also sent to `gemma4`, served by Sarvam, to look for visible problems. That check has not been tested yet.
 
+## Without a Sarvam key
+
+Sarvam is the default. In Settings you can choose another provider and paste its key instead. This is newer than the DMG in Releases, so build it yourself to use it.
+
+| Provider | Thinks and designs with | Hearing and speaking |
+| --- | --- | --- |
+| Sarvam (default) | Sarvam-105B | Saaras and Bulbul |
+| OpenAI | GPT-6.1 Terra, GPT-6.2 Sol for design | Your Mac |
+| Claude | Claude Haiku 5.5, Claude Sonnet 5.6 for design | Your Mac |
+| Gemini | Gemini 3.8 Flash | Your Mac |
+
+The three other providers are covered by unit tests only. None has been run with a real key yet. Hearing on the Mac is in English, is less accurate than Saaras and may need Dictation switched on in System Settings, Keyboard.
+
 ## Install
 
 You need:
 
 - An Apple silicon Mac with macOS 15 or later
-- A [Sarvam API key](https://dashboard.sarvam.ai)
+- A [Sarvam API key](https://dashboard.sarvam.ai). A build from this code also takes an OpenAI, Claude or Gemini key instead
 
 ### Download
 
@@ -79,7 +92,7 @@ This builds, signs and installs `/Applications/Unstuck.app`.
 scripts/build.sh
 ```
 
-Open Unstuck, paste your Sarvam key into Settings and allow the microphone. The key is kept in your macOS Keychain. macOS may ask you to let Unstuck read it after each new build.
+Open Unstuck, choose a provider in Settings, paste its key and allow the microphone. The key is kept in your macOS Keychain. macOS may ask you to let Unstuck read it after each new build.
 
 ### For video
 
@@ -94,7 +107,7 @@ You need the Figma desktop app. Once, choose Plugins, Development, Import plugin
 - Every video edit makes a new timeline. Yours is never changed.
 - It asks before it exports a video, and only a clear yes counts. This is decided in code, not by the model.
 - The model only fills in the details of a fixed list of actions. It cannot run code or commands of its own.
-- "Hey Unstuck" is recognized on your Mac, and nothing goes to Sarvam until you have said it. The microphone stays on while this is switched on, and you can switch it off in Settings.
+- "Hey Unstuck" is recognized on your Mac, and nothing goes to your provider until you have said it. The microphone stays on while this is switched on, and you can switch it off in Settings.
 - The Figma plugin talks to the app only on your own computer, and needs the pairing code.
 
 ## Project layout

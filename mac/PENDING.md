@@ -20,6 +20,14 @@ Saved on 26 Dec, during milestone 3.
 - Export started from Unstuck (the Resolve side of export works)
 - "um" removal on real speech, Tamil clips (needs Saaras word times, not built)
 
+## Other providers (OpenAI, Claude, Gemini)
+- Built and unit tested. No real call has been made with any of their keys
+- To check with a key: the next move (`--ask`), a design (`--design`), the picture check
+- Gemini's OpenAI-style page does not show `json_schema` or a token limit field. If it refuses the schema, the app asks again in plain words
+- Claude may refuse the large design schema as too complex. The same second try covers it
+- Hearing and speaking on the Mac worked on a synthesized recording, not yet with a real voice from the app
+- Release a new DMG once one of them has run for real
+
 ## To look at
 - Short clicked-microphone tries came back with no words. Very quiet speech is understood in a test, so the likely cause was a second click before talking. A second click with no words yet now keeps listening. Confirmed by voice on 26 Dec.
 - No remote yet. Before the first push, decide which email the public commits show.

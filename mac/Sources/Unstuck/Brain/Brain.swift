@@ -1,6 +1,6 @@
 import Foundation
 
-/// The prompt, and the call to Sarvam-105B.
+/// The prompt, and the call to the model that picks the next actions.
 enum Brain {
   static func system(tools: [Tool]) -> String {
     """
@@ -42,7 +42,7 @@ enum Brain {
   }
 
   static func read(_ content: String) -> Move? {
-    guard let o = try? JSONSerialization.jsonObject(with: Data(content.utf8)) as? [String: Any],
+    guard let o = try? JSONSerialization.jsonObject(with: LLM.json(content)) as? [String: Any],
           let steps = o["steps"] as? [[String: Any]], let actions = o["actions"] as? [[String: Any]] else { return nil }
     return Move(
       steps: steps.compactMap { s in
@@ -57,7 +57,7 @@ enum Brain {
       })
   }
 
-  static func decide(goal: String, log: [String], state: String, tools: [Tool], key: String) async throws -> Move {
+  static func decide(goal: String, log: [String], state: String, tools: [Tool], ai: AI) async throws -> Move {
     let now = Date().formatted(.dateTime.weekday(.wide).year().month().day().hour().minute().locale(Locale(identifier: "en_IN")))
     let user = """
       TASK: \(goal)
@@ -71,21 +71,11 @@ enum Brain {
 
       Return the JSON for your next move.
       """
-    // Thinking shares the token budget with the answer, so the second try turns it off.
+    // Thinking shares the token budget with the answer, so Sarvam's second try turns it off.
     for effort in ["low", nil] as [String?] {
-      var request = Sarvam.request("/v2/chat/completions", key: key)
-      request.timeoutInterval = 40
-      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-      request.httpBody = try JSONSerialization.data(withJSONObject: [
-        "model": "sarvam-105b",
-        "messages": [["role": "system", "content": system(tools: tools)], ["role": "user", "content": user]],
-        "temperature": 0.1, "max_tokens": 4000,
-        "reasoning_effort": effort.map { $0 as Any } ?? NSNull(),
-        "response_format": ["type": "json_schema", "json_schema": ["name": "next_move", "schema": schema(tools: tools), "strict": true]],
-      ] as [String: Any])
-      let out = try await Sarvam.send(request)
-      let message = (out["choices"] as? [[String: Any]])?.first?["message"] as? [String: Any]
-      if let content = message?["content"] as? String, let move = read(content), !move.actions.isEmpty { return move }
+      let prompt = Prompt(job: .move, system: system(tools: tools), user: user, schema: schema(tools: tools),
+                          name: "next_move", strict: true, effort: effort)
+      if let content = try await LLM.reply(prompt, ai: ai), let move = read(content), !move.actions.isEmpty { return move }
     }
     throw Sarvam.Failure("I could not work out the next step. Try saying the task another way.")
   }

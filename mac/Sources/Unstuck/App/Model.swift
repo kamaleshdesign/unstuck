@@ -25,6 +25,8 @@ final class Model: AgentUI {
   /// The key is read once, because macOS may stop to ask before handing it over.
   private(set) var key: String?
   private(set) var loadingKey = true
+  private(set) var provider = Provider.saved
+  private var ai: AI? { key.map { AI(provider: provider, key: $0) } }
 
   static let hint = "Say \"Hey Unstuck\" and the task you keep avoiding."
   /// Shorter holds than this count as a tap.
@@ -56,7 +58,8 @@ final class Model: AgentUI {
   @ObservationIgnored let hotkeys = Hotkeys()
   @ObservationIgnored private let microphone = Microphone()
   @ObservationIgnored private let bulbul = Bulbul()
-  @ObservationIgnored private var hearing: Saaras?
+  @ObservationIgnored private let macVoice = MacVoice()
+  @ObservationIgnored private var hearing: (any Hearing)?
   @ObservationIgnored private var work: Task<Void, Never>?
   @ObservationIgnored private var fade: Task<Void, Never>?
   @ObservationIgnored private var pressedAt = ContinuousClock.now
@@ -132,13 +135,27 @@ final class Model: AgentUI {
   // MARK: The key
 
   func loadKey() async {
-    let saved = await Task.detached { Keychain.readKey() }.value
+    let wanted = provider
+    let saved = await Task.detached { Keychain.readKey(wanted) }.value
+    guard wanted == provider else { return }
     key = saved ?? key
     loadingKey = false
   }
 
+  func setProvider(_ new: Provider) {
+    guard new != provider else { return }
+    close()
+    provider = new
+    new.remember()
+    log.notice("provider set to \(new.rawValue, privacy: .public)")
+    key = nil
+    loadingKey = true
+    Task { await loadKey() }
+    if new != .sarvam { Task { _ = await OnDevice.allow() } }
+  }
+
   func saveKey(_ new: String) -> Bool {
-    guard Keychain.saveKey(new) else { return false }
+    guard Keychain.saveKey(new, for: provider) else { return false }
     let new = new.trimmingCharacters(in: .whitespacesAndNewlines)
     key = new.isEmpty ? nil : new
     loadingKey = false
@@ -176,8 +193,8 @@ final class Model: AgentUI {
   private func wake() {
     log.notice("heard Hey Unstuck")
     // While a question waits, the phrase answers it and the task carries on.
-    if answering != nil { answerTask?.cancel(); bulbul.stop() } else { halt() }
-    guard key != nil else { return showProblem("Add your Sarvam key in Settings first.") }
+    if answering != nil { answerTask?.cancel(); hush() } else { halt() }
+    guard key != nil else { return showProblem("Add your \(provider.name) key in Settings first.") }
     NSSound(named: "Tink")?.play()
     startListening(.wake)
     sendOnPause()
@@ -189,11 +206,11 @@ final class Model: AgentUI {
   func press() {
     guard phase != .listening else { return }
     // Silences speech at once. A waiting question keeps its task.
-    if answering != nil { answerTask?.cancel(); bulbul.stop() } else { halt() }
+    if answering != nil { answerTask?.cancel(); hush() } else { halt() }
     pressedAt = .now
     guard key != nil else {
       if loadingKey { return showProblem("macOS is asking about your key. Type your Mac password there and choose Always Allow.") }
-      showProblem("Add your Sarvam key in Settings first.")
+      showProblem("Add your \(provider.name) key in Settings first.")
       return showSettings()
     }
     switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -204,6 +221,18 @@ final class Model: AgentUI {
     default:
       showProblem("The microphone is off for Unstuck. Turn it on in System Settings, Privacy & Security, Microphone.")
       return showSettings()
+    }
+    // Without Sarvam the Mac does the hearing, which needs its own permission.
+    if provider != .sarvam {
+      switch SFSpeechRecognizer.authorizationStatus() {
+      case .authorized: break
+      case .notDetermined:
+        Task { _ = await OnDevice.allow() }
+        return showProblem("Allow Speech Recognition, then hold the keys again.")
+      default:
+        showProblem("Allow Speech Recognition for Unstuck in System Settings, Privacy and Security.")
+        return showSettings()
+      }
     }
 
     startListening(.keys)
@@ -226,7 +255,7 @@ final class Model: AgentUI {
     }
     showBar(false)
 
-    let hearing = Saaras(key: key) { [weak self] words in
+    let partial: @MainActor @Sendable (String) -> Void = { [weak self] words in
       guard let self, self.turn == mine else { return }
       // After waking, the first scraps may be the phrase itself: wait for what follows it.
       let words = source == .wake ? WakePhrase.after(words) ?? (words.split(separator: " ").count > 3 ? words : "") : words
@@ -234,6 +263,7 @@ final class Model: AgentUI {
       if words != self.line { self.wordsAt = .now }
       self.line = words
     }
+    let hearing: any Hearing = provider == .sarvam ? Saaras(key: key, onPartial: partial) : MacHearing(onPartial: partial)
     self.hearing = hearing
     let onAudio: @Sendable (Data, Float) -> Void = { [weak self] pcm, level in
         hearing.send(pcm)
@@ -355,7 +385,7 @@ final class Model: AgentUI {
       answerTask?.cancel()
       hearing?.cancel()
       hearing = nil
-      bulbul.stop()
+      hush()
       microphone.close()
     } else {
       halt()
@@ -388,7 +418,7 @@ final class Model: AgentUI {
       return showProblem("I did not hear any words. Try again.")
     }
     if Model.isStop(text) { return stopAll() }
-    guard let key else { return showProblem("Add your Sarvam key in Settings first.") }
+    guard let ai else { return showProblem("Add your \(provider.name) key in Settings first.") }
     set(.thinking, text)
     steps = []
     said = text
@@ -409,13 +439,13 @@ final class Model: AgentUI {
       ui: self,
       world: { [video, canvas, weak self] in
         let resolve = await video.world(importable: files)
-        let figma = await canvas.world(words: { self?.said ?? text }, key: key)
+        let figma = await canvas.world(words: { self?.said ?? text }, ai: ai)
         return ([openApp] + resolve.tools + figma.tools,
                 resolve.state + "\n" + figma.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in
         self?.status("Thinking about the next step")
-        let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, key: key)
+        let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, ai: ai)
         log.notice("actions: \(move.actions.map(\.tool).joined(separator: ", "), privacy: .public)")
         return move
       })
@@ -429,10 +459,15 @@ final class Model: AgentUI {
   }
 
   private func say(_ sentence: String) async throws {
-    guard let key else { return }
+    guard let ai else { return }
     set(.speaking, sentence)
-    try await bulbul.speak(sentence, key: key)
+    if ai.provider == .sarvam { try await bulbul.speak(sentence, key: ai.key) } else { try await macVoice.speak(sentence) }
     try Task.checkCancellation()
+  }
+
+  private func hush() {
+    bulbul.stop()
+    macVoice.stop()
   }
 
   // MARK: Steps and questions
@@ -482,7 +517,7 @@ final class Model: AgentUI {
     answerTask?.cancel()
     hearing?.cancel()
     hearing = nil
-    bulbul.stop()
+    hush()
     microphone.close()
     log.notice("question answered")
     set(.thinking, answer)
@@ -524,7 +559,7 @@ final class Model: AgentUI {
     work = nil
     hearing?.cancel()
     hearing = nil
-    bulbul.stop()
+    hush()
     answerTask?.cancel()
     drop()
     video.stop()
@@ -560,7 +595,7 @@ final class Model: AgentUI {
     if Task.isCancelled || error is CancellationError { return }
     level = 0
     showProblem((error as? Sarvam.Failure)?.errorDescription
-      ?? (error is URLError ? "I cannot reach Sarvam. Check your internet." : "That did not work. Try again."))
+      ?? (error is URLError ? "I cannot reach \(provider.name). Check your internet." : "That did not work. Try again."))
   }
 
   private func showProblem(_ text: String) {

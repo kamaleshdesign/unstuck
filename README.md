@@ -116,6 +116,7 @@ You need the Figma desktop app. Once, choose Plugins, Development, Import plugin
 
 ## How it stays safe
 
+- In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting, saving over or quitting, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit; it is not in the DMG in Releases.
 - Every video edit makes a new timeline. Yours is never changed.
 - It asks before it exports a video, and only a clear yes counts. This is decided in code, not by the model.
 - The model only fills in the details of a fixed list of actions. It cannot run code or commands of its own.

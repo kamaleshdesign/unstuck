@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Speech
 import Synchronization
@@ -75,7 +76,7 @@ enum Check {
       let video = Video()
       let resolve = await video.world(importable: Video.files(for: text))
       let apps = Apps.installed()
-      let tools = [AppTools.open(apps) { _ in }] + resolve.tools
+      let tools = [AppTools.open(apps) { _ in }] + Controls().world().tools + resolve.tools
       print("Tools: \(tools.map(\.name).joined(separator: ", "))")
       print(resolve.state)
       let start = Date()
@@ -88,6 +89,39 @@ enum Check {
       print("Failed: \(error.localizedDescription)")
       return false
     }
+  }
+
+  /// `Unstuck --look TextEdit` prints the controls the model would see. `Unstuck --try "..."` runs a sentence
+  /// with open_app, look and press, answering no to every question, and only while TextEdit is the app used.
+  static func look(_ name: String) async -> Bool {
+    guard let url = Apps.installed()[name], await Apps.open(url) != nil else { print("No such app."); return false }
+    try? await Task.sleep(for: .seconds(2))
+    print("Accessibility allowed: \(AXIsProcessTrusted())")
+    print("In front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing")")
+    let start = Date()
+    print(Controls().listing())
+    print(String(format: "Read in %.1f s", Date().timeIntervalSince(start)))
+    return true
+  }
+
+  static func attempt(_ goal: String) async -> Bool {
+    guard let ai = savedAI() else { return false }
+    let apps = Apps.installed().filter { $0.key == "TextEdit" }, controls = Controls()
+    let agent = Agent(
+      ui: Console(),
+      world: {
+        let front = NSWorkspace.shared.frontmostApplication?.localizedName
+        let screen = front == "TextEdit" ? controls.world() : (tools: [], state: "")
+        return ([AppTools.open(apps) { _ in }] + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
+      },
+      decide: { goal, done, state, tools in
+        if let last = done.last { print("So far: \(last)") }
+        let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, ai: ai)
+        print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "")" })")
+        return move
+      })
+    do { print("Done: \(try await agent.run(goal))"); return true }
+    catch { print("Failed: \(error.localizedDescription)"); return false }
   }
 
   /// Runs a whole task without the microphone, answering no to every question.

@@ -42,6 +42,7 @@ struct Agent {
   func run(_ goal: String) async throws -> String {
     var log: [String] = []
     var seen: [String: Int] = [:]
+    var refused: Set<String> = []
     func repeated(_ key: String) throws {
       seen[key, default: 0] += 1
       if seen[key]! > 3 { throw Sarvam.Failure("I kept trying the same thing and it did not work. Try saying the task another way.") }
@@ -77,7 +78,10 @@ struct Agent {
         let label = [action.tool, action.value].compactMap { $0 }.joined(separator: " ")
         try repeated("\(label)|\(action.flag ?? false)")
         if let question = tool.confirm(action.value) {
+          // Asked and turned down already: the model wanting it again is no reason to ask again.
+          if refused.contains(question) { return "All right, I did not do it." }
           guard try await approved(question) else {
+            refused.insert(question)
             log.append("The person said no to: \(label)")
             break
           }

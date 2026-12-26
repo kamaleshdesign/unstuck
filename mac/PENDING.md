@@ -8,6 +8,14 @@ Saved on 26 Dec, during milestone 3.
 - Opening apps by voice with Sarvam-105B
 - "Cut the silences from this clip, add captions and make it vertical" on the test clip, run through Sarvam-105B and Resolve with a typed sentence
 
+## Menus, buttons, typing and scrolling in other apps (built 26 Dec)
+- Run end to end with a typed sentence in TextEdit only: new document, typing, and the yes question before Close All
+- Not tried by voice, in any other app, with a Yes answer, or with scroll
+- Web pages inside a browser are not read, so nothing on a website can be pressed yet. Menus and the browser's own buttons can
+- No Return key, so nothing is sent from a text field unless its Send button is pressed, which asks first
+- The risky words are English. An app in another language would press without asking
+- The model sometimes asks what to type although the sentence said it, or makes a new file nobody asked for
+
 ## Not tried yet
 - Esc twice to stop
 - Pressing the talk keys while Unstuck speaks silences it

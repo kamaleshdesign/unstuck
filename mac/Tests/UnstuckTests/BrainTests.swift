@@ -125,3 +125,10 @@ private func word(_ text: String, _ start: Double, _ end: Double) -> Cut.Word { 
   #expect(Video.file("Reel", in: folder).lastPathComponent == "Reel 2.mp4")
   #expect(Cut.clock(190) == "3:10")
 }
+
+@Test @MainActor func aNoIsNotAskedAgain() async throws {
+  let ui = FakeUI(["no"]), count = Count([export])
+  #expect(try await agent(ui, count).run("export it") == "All right, I did not do it.")
+  #expect(ui.asked.count == 1)
+  #expect(count.runs == 0)
+}

@@ -170,3 +170,38 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(Apps.match("", in: apps) == nil)
   #expect(!Apps.allowed("Uninstall Adobe Photoshop 2027"))
 }
+
+@Test func riskyControlsAreAskedFirst() {
+  for label in ["File > Delete", "Mail > Send", "File > Save As…", "Edit > Move to Trash", "File > Export as PDF…", "Close", "Empty Trash", "TextEdit > Quit TextEdit", "OK"] {
+    #expect(Controls.needsYes(label, inDialog: false), "\(label)")
+  }
+  for label in ["File > New Note", "View > Zoom In", "Format > Font > Bold", "Play", "Share screen > Next"] {
+    #expect(!Controls.needsYes(label, inDialog: false), "\(label)")
+  }
+  #expect(Controls.needsYes("Done", inDialog: true))
+}
+
+@Test func someAppsAreNeverPressed() {
+  for name in ["System Settings", "Keychain Access", "Passwords", "Terminal", "DaVinci Resolve", "Installer", "My Bank", "Unstuck"] {
+    #expect(!Controls.canControl(name), "\(name)")
+  }
+  #expect(Controls.canControl("Notes"))
+  #expect(Controls.canControl("Figma"))
+}
+
+@Test func onlyAListedControlCanBePressed() {
+  let labels = ["File > New", "View > Zoom In", "Play", "Play"]
+  #expect(Controls.index("2", in: labels) == 1)
+  #expect(Controls.index("file > new", in: labels) == 0)
+  #expect(Controls.index("5", in: labels) == nil)
+  #expect(Controls.index("0", in: labels) == nil)
+  #expect(Controls.index("Play", in: labels) == nil)
+  #expect(Controls.index(nil, in: labels) == nil)
+}
+
+@Test func passwordFieldsAreNeverTypedInto() {
+  #expect(!Controls.canType(role: "AXTextField", subrole: "AXSecureTextField"))
+  #expect(!Controls.canType(role: "AXButton", subrole: ""))
+  #expect(Controls.canType(role: "AXTextArea", subrole: ""))
+  #expect(Controls.canType(role: "AXTextField", subrole: "AXSearchField"))
+}

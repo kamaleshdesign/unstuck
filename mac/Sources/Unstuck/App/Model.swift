@@ -435,13 +435,17 @@ final class Model: AgentUI {
       return answer
     }
 
+    // New for every task, so nothing on the screen is read unless this task asks to.
+    let controls = Controls()
+    controls.progress = { [weak self] in self?.status($0) }
     let agent = Agent(
       ui: self,
       world: { [video, canvas, weak self] in
         let resolve = await video.world(importable: files)
         let figma = await canvas.world(words: { self?.said ?? text }, ai: ai)
-        return ([openApp] + resolve.tools + figma.tools,
-                resolve.state + "\n" + figma.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
+        let screen = controls.world()
+        return ([openApp] + screen.tools + resolve.tools + figma.tools,
+                resolve.state + "\n" + figma.state + "\n" + screen.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in
         self?.status("Thinking about the next step")

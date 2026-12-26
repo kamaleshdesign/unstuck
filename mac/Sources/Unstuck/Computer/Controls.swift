@@ -1,0 +1,259 @@
+import AppKit
+import ApplicationServices
+
+/// Reads the menus, buttons and text fields of the app in front. It presses one by its number, types into the
+/// field that was pressed, and scrolls. It never reads what a field holds, never touches a password field,
+/// never presses Return, and never reads the pages inside a browser.
+@MainActor
+final class Controls {
+  struct Control {
+    var label: String
+    /// Inside a dialog or a sheet, where "OK" can mean anything.
+    var inDialog = false
+    /// A place to type: pressing it puts the cursor there.
+    var isField = false
+    var element: AXUIElement?
+  }
+
+  var progress: (String) -> Void = { _ in }
+  private var looked = false
+  /// Set after a press: the numbers belong to the screen as it was.
+  private var stale = false
+  private var app: (name: String, pid: pid_t)?
+  private var list: [Control] = []
+
+  /// Apps that are never read or pressed.
+  nonisolated static func canControl(_ name: String) -> Bool {
+    let n = name.lowercased()
+    let never = [
+      "system settings", "system preferences", "installer", "securityagent", "usernotificationcenter",
+      "coreservicesuiagent", "loginwindow", "terminal", "iterm", "script editor", "shortcuts", "unstuck",
+      // Resolve is only driven through its scripting API: a stray click can close the open project.
+      "davinci",
+    ]
+    return Apps.allowed(n) && !never.contains { n.contains($0) }
+  }
+
+  private nonisolated static let risky: Set<String> = [
+    "send", "post", "publish", "share", "buy", "purchase", "pay", "order", "checkout", "subscribe",
+    "delete", "remove", "erase", "trash", "empty", "discard", "clear", "reset", "format",
+    "save", "overwrite", "replace", "revert", "export", "upload", "move", "merge",
+    "quit", "close", "restart", "shut", "log", "sign", "install", "uninstall", "submit", "reply", "forward",
+    "ok", "yes", "continue", "allow", "accept", "agree", "confirm",
+  ]
+
+  /// Judged on the words of the control itself, not the menus that hold it.
+  nonisolated static func needsYes(_ label: String, inDialog: Bool) -> Bool {
+    if inDialog { return true }
+    let own = label.components(separatedBy: " > ").last ?? label
+    return own.lowercased().split { !$0.isLetter }.contains { risky.contains(String($0)) }
+  }
+
+  /// The number the model gave, or the one control with exactly that label.
+  nonisolated static func index(_ value: String?, in labels: [String]) -> Int? {
+    guard let value else { return nil }
+    if let number = Int(value) { return labels.indices.contains(number - 1) ? number - 1 : nil }
+    let same = labels.indices.filter { labels[$0].lowercased() == value.lowercased() }
+    return same.count == 1 ? same[0] : nil
+  }
+
+  /// The tools and the state for this turn. Nothing is read until the model has asked to look.
+  func world() -> (tools: [Tool], state: String) {
+    var tools = [Tool(name: "look", help: "reads the menus and buttons of the app in front, so that press can use them. Use it when the task is to do something inside an app.") { [unowned self] _, _ in
+      try look()
+    }]
+    guard looked else { return (tools, "") }
+    read()
+    guard let app, !list.isEmpty else { return (tools, "") }
+    tools.append(Tool(
+      name: "press",
+      help: "value is one number from CONTROLS. Presses it. One press at a time: the numbers change afterwards. Never guess. If the control is not listed, answer with done and say so.",
+      confirm: { [unowned self] value in
+        guard !stale, let i = Controls.index(value, in: list.map(\.label)), Controls.needsYes(list[i].label, inDialog: list[i].inDialog) else { return nil }
+        return "Press “\(list[i].label)” in \(app.name)?"
+      },
+      run: { [unowned self] value, _ in try await press(value) }))
+    tools.append(Tool(
+      name: "type", help: "value is the words to type where the cursor is. To choose the place, press a text field first. It does not press Return or send anything. Type only words the person asked for.",
+      confirm: { [unowned self] _ in selectionToReplace() ? "Replace the selected text in \(app.name)?" : nil },
+      run: { [unowned self] value, _ in try await write(value) }))
+    tools.append(Tool(name: "scroll", help: "value is up or down. Scrolls the window in front.") { [unowned self] value, _ in
+      try await scroll(value)
+    })
+    let numbered = list.enumerated().map { "\($0.offset + 1) \($0.element.label)\($0.element.inDialog ? " (in a dialog)" : "")" }
+    return (tools, "APP IN FRONT: \(app.name)\nCONTROLS:\n" + numbered.joined(separator: "\n"))
+  }
+
+  private func look() throws -> String {
+    guard Menus.allowed() else { throw Sarvam.Failure("Turn on Unstuck under Accessibility in Privacy and Security, then ask again.") }
+    looked = true
+    progress("Looking at the app")
+    read()
+    guard let app else { throw Sarvam.Failure("I do not press things in the app that is in front.") }
+    guard !list.isEmpty else { throw Sarvam.Failure("I could not find any menus or buttons in \(app.name).") }
+    return "Read \(list.count) controls of \(app.name)."
+  }
+
+  private func press(_ value: String?) async throws -> String {
+    guard !stale else { throw Sarvam.Failure("The screen has changed. Choose again from the new list.") }
+    guard let app, let i = Controls.index(value, in: list.map(\.label)), let element = list[i].element else {
+      throw Sarvam.Failure("There is no such control.")
+    }
+    // The person may have switched apps while being asked.
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid else {
+      throw Sarvam.Failure("\(app.name) is no longer in front.")
+    }
+    progress("Pressing \(list[i].label)")
+    stale = true
+    let done = list[i].isField
+      ? AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+      : AXUIElementPerformAction(element, kAXPressAction as CFString)
+    guard done == .success else {
+      throw Sarvam.Failure("I could not press \(list[i].label).")
+    }
+    try await Task.sleep(for: .milliseconds(700))
+    return "Pressed “\(list[i].label)”."
+  }
+
+  // MARK: Typing and scrolling
+
+  /// The field with the cursor, when it is one that may be typed into.
+  private func typingPlace() -> AXUIElement? {
+    guard let app, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid,
+          let focus = element(AXUIElementCreateApplication(app.pid), kAXFocusedUIElementAttribute),
+          Controls.canType(role: text(focus, kAXRoleAttribute), subrole: text(focus, kAXSubroleAttribute)) else { return nil }
+    return focus
+  }
+
+  nonisolated static func canType(role: String, subrole: String) -> Bool {
+    subrole != kAXSecureTextFieldSubrole && [kAXTextFieldRole, kAXTextAreaRole, kAXComboBoxRole].contains(role)
+  }
+
+  private func selectionToReplace() -> Bool {
+    guard let focus = typingPlace() else { return false }
+    return !text(focus, kAXSelectedTextAttribute).isEmpty
+  }
+
+  private func write(_ words: String?) async throws -> String {
+    guard let words, !words.isEmpty else { throw Sarvam.Failure("There is nothing to type.") }
+    guard let focus = typingPlace() else { throw Sarvam.Failure("The cursor is not in a place where I type. Press a text field first.") }
+    progress("Typing")
+    stale = true
+    // Puts the words at the cursor, without keystrokes, so nothing can be sent by a new line.
+    guard AXUIElementSetAttributeValue(focus, kAXSelectedTextAttribute as CFString, words as CFString) == .success else {
+      throw Sarvam.Failure("This app did not take the words.")
+    }
+    try await Task.sleep(for: .milliseconds(400))
+    return "Typed the words."
+  }
+
+  private func scroll(_ direction: String?) async throws -> String {
+    let way = direction?.lowercased()
+    guard way == "up" || way == "down" else { throw Sarvam.Failure("Scroll up or down.") }
+    guard let app, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid,
+          let window = element(AXUIElementCreateApplication(app.pid), kAXFocusedWindowAttribute),
+          let middle = middle(of: window),
+          let event = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: way == "up" ? 12 : -12, wheel2: 0, wheel3: 0) else {
+      throw Sarvam.Failure("There is no window to scroll.")
+    }
+    event.location = middle
+    stale = true
+    event.post(tap: .cghidEventTap)
+    try await Task.sleep(for: .milliseconds(400))
+    return "Scrolled \(way!)."
+  }
+
+  private func middle(of window: AXUIElement) -> CGPoint? {
+    var origin = CGPoint.zero, size = CGSize.zero
+    guard let p = value(window, kAXPositionAttribute), let s = value(window, kAXSizeAttribute),
+          AXValueGetValue(p as! AXValue, .cgPoint, &origin), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
+    return CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)
+  }
+
+  // MARK: Reading
+
+  private func read() {
+    list = []
+    app = nil
+    stale = false
+    guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication,
+          let name = front.bundleURL?.deletingPathExtension().lastPathComponent, Controls.canControl(name) else { return }
+    app = (name, front.processIdentifier)
+    let root = AXUIElementCreateApplication(front.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 1)
+    // A whole read never holds the app up for long, however many menus there are.
+    let deadline = ContinuousClock.now + .seconds(3)
+    if let window = element(root, kAXFocusedWindowAttribute) {
+      let dialog = [kAXDialogSubrole, kAXSystemDialogSubrole].contains(text(window, kAXSubroleAttribute))
+      walk(window, inDialog: dialog, depth: 0, deadline: deadline)
+    }
+    if let bar = element(root, kAXMenuBarAttribute) {
+      // The first item is the Apple menu, with Shut Down and the like.
+      for top in children(bar).dropFirst() {
+        menu(top, path: text(top, kAXTitleAttribute), depth: 0, deadline: deadline)
+      }
+    }
+  }
+
+  private func walk(_ node: AXUIElement, inDialog: Bool, depth: Int, deadline: ContinuousClock.Instant) {
+    guard depth < 9, list.count < 120, ContinuousClock.now < deadline else { return }
+    for child in children(node) {
+      let role = text(child, kAXRoleAttribute)
+      // Web pages are not read: their words are not to be trusted, and they may be a bank or a shop.
+      if role == "AXWebArea" { continue }
+      let pressable = [kAXButtonRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXPopUpButtonRole, kAXMenuButtonRole, kAXDisclosureTriangleRole, "AXLink", "AXTab"]
+      if pressable.contains(role), value(child, kAXEnabledAttribute) as? Bool != false {
+        let label = [kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute].lazy.map { self.text(child, $0) }.first { !$0.isEmpty }
+        if let label { list.append(Control(label: String(label.prefix(60)), inDialog: inDialog, element: child)) }
+      }
+      if Controls.canType(role: role, subrole: text(child, kAXSubroleAttribute)) {
+        // Its name only. What is written in it is not read.
+        let name = [kAXTitleAttribute, kAXDescriptionAttribute, kAXPlaceholderValueAttribute].lazy.map { self.text(child, $0) }.first { !$0.isEmpty }
+        list.append(Control(label: "Text field: \(String((name ?? "no name").prefix(60)))", inDialog: false, isField: true, element: child))
+      }
+      walk(child, inDialog: inDialog || role == kAXSheetRole, depth: depth + 1, deadline: deadline)
+    }
+  }
+
+  private func menu(_ node: AXUIElement, path: String, depth: Int, deadline: ContinuousClock.Instant) {
+    // These menus hold file names, visited pages and the like, which stay on this Mac.
+    let private_ = ["Open Recent", "Recent Items", "Services", "History", "Bookmarks", "Profiles", "Window"]
+    guard depth < 3, ContinuousClock.now < deadline, !private_.contains(where: { path.hasSuffix($0) }),
+          let inner = children(node).first else { return }
+    for item in children(inner) {
+      guard list.count < 350, ContinuousClock.now < deadline else { return }
+      let title = text(item, kAXTitleAttribute)
+      guard !title.isEmpty, value(item, kAXEnabledAttribute) as? Bool == true else { continue }
+      let full = "\(path) > \(title)"
+      if children(item).isEmpty {
+        list.append(Control(label: String(full.prefix(80)), element: item))
+      } else {
+        menu(item, path: full, depth: depth + 1, deadline: deadline)
+      }
+    }
+  }
+
+  private func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    var out: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, name as CFString, &out) == .success ? out : nil
+  }
+
+  private func text(_ element: AXUIElement, _ name: String) -> String { value(element, name) as? String ?? "" }
+
+  private func element(_ parent: AXUIElement, _ name: String) -> AXUIElement? {
+    guard let found = value(parent, name), CFGetTypeID(found) == AXUIElementGetTypeID() else { return nil }
+    return (found as! AXUIElement)
+  }
+
+  private func children(_ element: AXUIElement) -> [AXUIElement] {
+    value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+  }
+
+  // MARK: Checking from the terminal
+
+  /// What would be sent to the model for the app now in front. Presses nothing.
+  func listing() -> String {
+    looked = true
+    return world().state
+  }
+}

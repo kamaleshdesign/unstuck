@@ -70,7 +70,7 @@ Each request started with "Hey Unstuck". The clips use generated Bulbul voices, 
 
 ## Where it stands
 
-Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself. The download is from 26 December and is older than this code, so build it yourself for all ten languages.
+Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself. The download is version 0.2.0, with all ten languages.
 
 | Part | State |
 | --- | --- |
@@ -93,7 +93,7 @@ A finished design is also sent to `gemma4`, an open model on [Sarvam's Token Fac
 
 ## Without a Sarvam key
 
-Sarvam is the default. In Settings you can choose another provider and paste its key instead. This is newer than the DMG in Releases, so build it yourself to use it.
+Sarvam is the default. In Settings you can choose another provider and paste its key instead.
 
 | Provider | Thinks and designs with | Hearing and speaking |
 | --- | --- | --- |
@@ -197,7 +197,7 @@ Stopping with Esc twice is built but has not been tried yet.
 
 ## How it stays safe
 
-- In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting, saving over or quitting, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit, Calculator and Chess; it is not in the DMG in Releases.
+- In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting, saving over or quitting, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit, Calculator and Chess.
 - Every video edit makes a new timeline. Yours is never changed.
 - It asks before it exports a video, and only a clear yes counts. This is decided in code, not by the model.
 - The model only fills in the details of a fixed list of actions. It cannot run code or commands of its own.

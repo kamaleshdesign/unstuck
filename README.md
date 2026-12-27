@@ -12,6 +12,18 @@ Unstuck works in 10 Indian languages and English: speak in yours and it answers 
 
 Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This is an independent project, not an official Sarvam product.
 
+## Contents
+
+- [What it does](#what-it-does)
+- [How it works](#how-it-works)
+- [Ten languages](#ten-languages)
+- [Where it stands](#where-it-stands)
+- [Sarvam models used](#sarvam-models-used)
+- [Install](#install)
+- [Using it](#using-it)
+- [If something goes wrong](#if-something-goes-wrong)
+- [How it stays safe](#how-it-stays-safe)
+
 ## What it does
 
 Unstuck is a voice app with a small bar that floats over your other apps. Say "Hey Unstuck" and your task, or hold control, option and space. On the Mac it sits in the menu bar. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
@@ -24,7 +36,22 @@ Unstuck is a voice app with a small bar that floats over your other apps. Say "H
 
 For an event poster it asks for the date, time and venue instead of making them up.
 
+## How it works
+
+1. You say "Hey Unstuck" and the task, or hold control, option and space while you talk.
+2. Saaras writes down the words while you speak and hands over the task in English.
+3. The app reads what is in front of you: the apps you have, the open Resolve timeline, or the Figma plugin.
+4. Sarvam-105B picks the next actions from a fixed list, as JSON.
+5. The app checks each action in Swift, asks you first if it is risky, runs it, and repeats until the task is done.
+6. Bulbul says the result in the language you spoke.
+
 ## Ten languages
+
+The ten are Tamil, Malayalam, Hindi, Telugu, Kannada, Punjabi, Bengali, Odia, Marathi and Gujarati, plus English. You need no setting: speak, and Unstuck works out the language. This needs Sarvam as the provider.
+
+- While you talk the words appear in English letters, and the finished task is in English.
+- The reply is translated by Mayura and spoken by a Bulbul voice for that language. If either fails, it is said in English.
+- For a yes or no question, say "yes" or "no" in English, or press Return or Esc.
 
 Each request started with "Hey Unstuck". The clips use generated Bulbul voices, played through the Mac's speakers and heard by its microphone. Tests with real people come next. Each clip is one unbroken take with only the end trimmed, and some were recorded again before they worked.
 
@@ -137,6 +164,36 @@ You need DaVinci Resolve Studio 21.1. In Resolve, open Preferences, System, Gene
 ### For design
 
 You need the Figma desktop app. Once, choose Plugins, Development, Import plugin from manifest and pick the file that Unstuck's Settings shows. Then run Unstuck from that menu, type the pairing code from Settings, and keep the plugin open while you design.
+
+## Using it
+
+| To do this | Say or press |
+| --- | --- |
+| Start a task by voice | "Hey Unstuck", then the task, then pause |
+| Start a task with the keys | Hold control, option and space, talk, let go |
+| Type instead | Tap control, option and space, then type in the bar |
+| Stop everything | Say "stop", press Esc twice, or click Stop |
+| Answer a question | "yes" or "no", Return or Esc, or click |
+
+More sentences to try:
+
+- "Open Notes and make a new note."
+- "Open the calculator and calculate 25 times 4 plus 68."
+- "Export this timeline." It asks first and shows the file name and folder.
+
+Stopping with Esc twice is built but has not been tried yet.
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| "Hey Unstuck" is not picked up | Hold control, option and space instead. Say it closer to the microphone |
+| No words appear | Check the input device in System Settings, Sound. A Bluetooth earbud microphone can be very quiet |
+| The Mac asks for your Keychain password after a new build | Choose Always Allow |
+| Menus and buttons do not respond | Turn Unstuck on in System Settings, Privacy & Security, Accessibility |
+| Video actions are not offered | Open a project in Resolve Studio and set external scripting to Local |
+| Captions fail | Leave Resolve's Deliver page, then try again |
+| Design actions do not work | Run the plugin in Figma and keep it open |
 
 ## How it stays safe
 

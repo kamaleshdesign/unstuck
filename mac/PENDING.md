@@ -77,3 +77,11 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Chess needs four seconds after each move, or the next press is lost while the computer moves
 - A game of chess is only played from the opening position the two moves name. A free game is not tried
 - English through the microphone is not tried since these changes
+
+## Ten language clips (27 Dec)
+- Recorded with generated Bulbul voices: all ten in `demos/`. No real person has spoken to it
+- Gujarati uses a Calculator sum. The poster was not recorded: our plugin is not imported in Figma desktop on this Mac
+- "Hey Unstuck" played by itself is often missed through the speakers. Followed by the task at volume 85 it woke far more often, but not every time
+- Opening TextEdit without asking for a new file shows its file picker, and the model can get stuck there
+- A leave letter once got a made-up reason and once a made-up date. The prompt now asks for blanks; this is not enforced in code
+- The model sometimes adds captions or asks to save or export when nobody asked

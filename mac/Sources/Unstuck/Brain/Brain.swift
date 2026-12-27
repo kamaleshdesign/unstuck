@@ -16,6 +16,7 @@ enum Brain {
 
     Rules:
     - When the task already says what to write about, write it. Do not ask.
+    - In anything you write for the person, never invent a name, date, reason or promise they did not say. Leave a blank such as [Your name], [Date] or [Reason].
     - To design a poster or screen, use design. It asks for missing details itself. If only connect_figma is listed, use it alone first.
     - Do only what the task asks, with only the tools listed. If something cannot be done, say so in done.
     - A task to only open an app is complete once SO FAR says it opened: answer with done. Use look only when the task says to press, type or change something inside an app.

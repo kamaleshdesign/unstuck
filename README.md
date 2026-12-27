@@ -6,6 +6,10 @@ Say the task you keep avoiding. Unstuck starts it with you, by voice.
 
 **Available for Mac now. Windows and Android versions are planned for the future.**
 
+**[Watch the full demo video](https://drive.google.com/file/d/1v1zVfFHwCXPjnUD9ygvNse2oqCu9UuRv/view)**
+
+Unstuck works in 10 Indian languages and English: speak in yours and it answers in the same language, while the screens stay in English.
+
 Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This is an independent project, not an official Sarvam product.
 
 ## What it does
@@ -20,15 +24,32 @@ Unstuck is a voice app with a small bar that floats over your other apps. Say "H
 
 For an event poster it asks for the date, time and venue instead of making them up.
 
+## Ten languages
+
+Each request started with "Hey Unstuck". The clips use generated Bulbul voices, played through the Mac's speakers and heard by its microphone. Tests with real people come next. Each clip is one unbroken take with only the end trimmed, and some were recorded again before they worked.
+
+| Language | What was said, in English | Result | Clip |
+| --- | --- | --- | --- |
+| Tamil | Open the calculator and calculate 25 times 4 plus 68. | Works. The calculator shows 168 | [Watch](demos/tamil.mp4) |
+| Malayalam | Open TextEdit and write a short poem about AI in a new document. | Works. A four line poem is typed | [Watch](demos/malayalam.mp4) |
+| Hindi | Open Chess, move the pawn to e4, then the knight to f3. | Works. Both moves are made | [Watch](demos/hindi.mp4) |
+| Telugu | Open TextEdit and write a short leave letter to our manager for tomorrow. | Works. The letter is typed, with blanks for the date and name | [Watch](demos/telugu.mp4) |
+| Kannada | Open the calculator and calculate 2400 divided by 6. | Works. The calculator shows 400 | [Watch](demos/kannada.mp4) |
+| Punjabi | Open TextEdit and write three short steps to start the gym. | Works. Three steps are typed | [Watch](demos/punjabi.mp4) |
+| Bengali | Open Chess and start a game. Move the pawn to d4, then the knight to c3. | Works. Both moves are made | [Watch](demos/bengali.mp4) |
+| Odia | Open the text editor and write that I will finish the portfolio today. | Works. The sentence is typed | [Watch](demos/odia.mp4) |
+| Marathi | Remove the silences from this video and make it vertical. | Works. DaVinci Resolve makes new timelines with 6 pauses cut and a vertical picture | [Watch](demos/marathi.mp4) |
+| Gujarati | Open the calculator and add 1250 and 375. | Works. The calculator shows 1,625 | [Watch](demos/gujarati.mp4) |
+
 ## Where it stands
 
-Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself.
+Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself. The download is from 26 December and is older than this code, so build it yourself for all ten languages.
 
 | Part | State |
 | --- | --- |
 | Hold to talk, live words, spoken replies, opening apps | Works |
-| "Hey Unstuck" | Works |
-| Video in DaVinci Resolve | Runs on a test project with a typed task. The full sentence has not been tested by voice |
+| "Hey Unstuck" | Works, but is sometimes missed through speakers |
+| Video in DaVinci Resolve | On a test project, cutting silences and making it vertical works by voice. With captions it has been run with a typed sentence, not said aloud in full |
 | Design in Figma | The drawing code and the Sarvam designs are checked. The plugin has not yet been run inside the Figma desktop app |
 | Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized |
 
@@ -39,6 +60,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Saaras v4 | Turns your voice into words while you talk | [`Voice/Saaras.swift`](mac/Sources/Unstuck/Voice/Saaras.swift) |
 | Sarvam-105B | Picks the next actions and the design, as strict JSON | [`Brain/Brain.swift`](mac/Sources/Unstuck/Brain/Brain.swift), [`Figma/Designer.swift`](mac/Sources/Unstuck/Figma/Designer.swift) |
 | Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
+| Mayura v1 | Translates the English reply before it is spoken in another language | [`Voice/Language.swift`](mac/Sources/Unstuck/Voice/Language.swift) |
 
 A finished design is also sent to `gemma4`, served by Sarvam, to look for visible problems. That check has not been tested yet.
 
@@ -118,7 +140,7 @@ You need the Figma desktop app. Once, choose Plugins, Development, Import plugin
 
 ## How it stays safe
 
-- In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting, saving over or quitting, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit; it is not in the DMG in Releases.
+- In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting, saving over or quitting, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit, Calculator and Chess; it is not in the DMG in Releases.
 - Every video edit makes a new timeline. Yours is never changed.
 - It asks before it exports a video, and only a clear yes counts. This is decided in code, not by the model.
 - The model only fills in the details of a fixed list of actions. It cannot run code or commands of its own.

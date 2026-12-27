@@ -85,3 +85,10 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Opening TextEdit without asking for a new file shows its file picker, and the model can get stuck there
 - A leave letter once got a made-up reason and once a made-up date. The prompt now asks for blanks; this is not enforced in code
 - The model sometimes adds captions or asks to save or export when nobody asked
+
+## Figma poster (27 Dec, evening)
+- The plugin is imported in Figma desktop on this Mac and pairs with the app
+- Bug: `Unstuck --design` returns nodes with no text, for the Pongal sentence too, so nothing is drawn
+- Likely fix, not tested: in `Figma/Designer.swift`, `designSchema`, make the node's required list `["id", "type", "text"]`. Then rebuild, choose Always Allow and run `--design` once
+- While designing, the model may call `open_app Figma` with a new file. That opens Figma's home screen, with every project name on it, and `look` then reads it. Stop it doing that before recording
+- Then record the Gujarati poster, and run the gemma4 picture check once

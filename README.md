@@ -50,7 +50,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Hold to talk, live words, spoken replies, opening apps | Works |
 | "Hey Unstuck" | Works, but is sometimes missed through speakers |
 | Video in DaVinci Resolve | On a test project, cutting silences and making it vertical works by voice. With captions it has been run with a typed sentence, not said aloud in full |
-| Design in Figma | The drawing code and the Sarvam designs are checked. The plugin has not yet been run inside the Figma desktop app |
+| Design in Figma | The plugin runs and connects in Figma desktop. In tests on 27 December the designs from Sarvam-105B came back without any text, so a poster has not been drawn by voice |
 | Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized |
 
 ## Sarvam models used

@@ -42,15 +42,24 @@ import Testing
 }
 
 @Test func repliesInTheSpokenLanguageOrEnglish() {
-  for code in ["ta-IN", "ml-IN", "hi-IN"] {
+  for code in ["ta-IN", "ml-IN", "hi-IN", "te-IN", "kn-IN", "bn-IN", "mr-IN", "gu-IN", "pa-IN", "od-IN"] {
     #expect(Language.reply(to: code) == code)
     let body = Bulbul.body("x", language: code)
     #expect(body["language_code"] as? String == code)
-    #expect((body["speaker"] as! String).contains("_\(code.prefix(2))_"))
+    let tag = code == "od-IN" ? "_or_" : "_\(code.prefix(2))_"
+    #expect((body["speaker"] as! String).contains(tag))
+    #expect(Language.otherSpeaker(code).contains(tag))
     #expect(Language.replySpeaker(code) != Language.otherSpeaker(code))
   }
   #expect(Language.reply(to: nil) == "en-IN")
-  #expect(Language.reply(to: "te-IN") == "en-IN")
+  #expect(Language.reply(to: "as-IN") == "en-IN")
+}
+
+@Test func callsOdiaByItsSpeakingCode() {
+  #expect(Language.reply(to: "or-IN") == "od-IN")
+  #expect(Language.reply(to: "od-IN") == "od-IN")
+  #expect(Bulbul.body("x", language: Language.reply(to: "or-IN"))["language_code"] as? String == "od-IN")
+  #expect(Language.translation("x", to: Language.reply(to: "or-IN"))["target_language_code"] as? String == "od-IN")
 }
 
 @Test func waitsForWordsAfterTheWakePhraseInAnyScript() {

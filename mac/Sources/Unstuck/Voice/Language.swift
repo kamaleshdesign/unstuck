@@ -9,12 +9,23 @@ enum Language {
     "ta-IN": ("nila_ta_customer", "gokul_ta_narration"),
     "ml-IN": ("anagha_ml_companion", "midhun_ml_companion"),
     "hi-IN": ("simran_hi_assistant", "rahul_hi_conversational"),
+    "te-IN": ("pooja_te_conversation", "tarun_te_narration"),
+    "kn-IN": ("sahana_kn_customer", "chetan_kn_conversation"),
+    "bn-IN": ("roopa_bn_conversational", "arnab_bn_conversation"),
+    "mr-IN": ("ishita_mr_conversational", "soham_mr_narration"),
+    "gu-IN": ("pooja_gu_customer", "bhavik_gu_conversation"),
+    "pa-IN": ("anand_pa_customer", "harpreet_pa_narration"),
+    // Odia speaker names say "or", while the language code is "od".
+    "od-IN": ("ipsita_or_customer", "debasish_or_narration"),
   ]
 
   /// The language to answer in, for the language that was heard.
   static func reply(to heard: String?) -> String {
-    heard.flatMap { speakers[$0] == nil ? nil : $0 } ?? english
+    heard.map(code).flatMap { speakers[$0] == nil ? nil : $0 } ?? english
   }
+
+  /// Realtime speech to text calls Odia "or-IN". Everything else at Sarvam calls it "od-IN".
+  static func code(_ heard: String) -> String { heard == "or-IN" ? "od-IN" : heard }
 
   static func replySpeaker(_ code: String) -> String { speakers[code]?.reply ?? speakers[english]!.reply }
   static func otherSpeaker(_ code: String) -> String { speakers[code]?.other ?? speakers[english]!.other }

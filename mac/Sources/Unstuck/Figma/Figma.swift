@@ -120,6 +120,7 @@ final class Figma {
         let fixed = try await Designer.design("\(said)\(extra)\nYour design was:\n\(tree)\nWhen drawn it had these faults. Return the whole corrected design:\n\(faults.joined(separator: "\n"))", ai: ai)
         let (better, left) = held(fixed).checked(words: said)
         if left.isEmpty { drawn = try await draw(better, pictures: pictures, replace: drawn.id) }
+        log.notice("design \(left.isEmpty ? "redrawn" : "kept, the fix broke a rule", privacy: .public)")
       }
     } catch is CancellationError {
       throw CancellationError()

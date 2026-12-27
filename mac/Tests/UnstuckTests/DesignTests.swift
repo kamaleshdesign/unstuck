@@ -114,3 +114,15 @@ private func node(_ id: String, _ parent: String?, _ type: String, color: String
   #expect(Agent.finishesADesign([Action(tool: "open_app", value: "Figma"), Action(tool: "design")]))
   #expect(!Agent.finishesADesign([Action(tool: "design"), Action(tool: "open_app", value: "Reminders")]))
 }
+
+@Test func dropsEmptyBoxesAndStretchedShapes() {
+  let design = Design(format: "post", nodes: [
+    node("root", nil, "frame", color: "#1e3a8a"),
+    node("blank", "root", "frame", color: "#14532d"),
+    node("outer", "root", "frame"), node("inner", "outer", "frame", color: "#f97316"),
+    node("t", "root", "text", text: "Happy Uttarayan", size: 160),
+    node("wide", "root", "ellipse", color: "#f97316"),
+  ])
+  let ids = design.checked(words: "Happy Uttarayan").design.nodes.map(\.id)
+  #expect(ids.filter { !$0.hasPrefix("corner") } == ["root", "t"])
+}

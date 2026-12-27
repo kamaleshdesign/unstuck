@@ -160,7 +160,7 @@ struct Design: Codable, Equatable, Sendable {
       }
       ordered[i].color = best ?? Design.ink
     }
-    out.nodes = ordered
+    out.nodes = Design.pruned(ordered)
     return (out, problems)
   }
 
@@ -217,7 +217,22 @@ struct Design: Codable, Equatable, Sendable {
       guard n.type == "text", let text = n.text else { return true }
       return !Design.isPlaceholder(text) && Design.inventedNumber(in: text, words: words) == nil
     }
+    out.nodes = Design.pruned(out.nodes)
     return out
+  }
+
+  /// Without what draws as an empty box: a shape in the flow with no width is stretched right across,
+  /// and a frame with nothing in it is a blank block. Parents come before their children.
+  private static func pruned(_ nodes: [Node]) -> [Node] {
+    var holders: Set<String> = []
+    let kept = nodes.reversed().filter { n in
+      guard let parent = n.parent else { return true }
+      if ["rectangle", "ellipse"].contains(n.type), n.x == nil || n.y == nil, n.width == nil { return false }
+      if n.type == "frame", !holders.contains(n.id) { return false }
+      holders.insert(parent)
+      return true
+    }
+    return Array(kept.reversed())
   }
 
   static func hex(_ value: String?) -> String? {

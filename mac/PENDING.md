@@ -13,7 +13,7 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 3. Figma: import the plugin, pair it, and draw demo sentence 2 in a "Unstuck Test" file
 4. Demo sentence 3, "I have been avoiding my portfolio. Help me start." Never tried
 5. New DMG and release with the latest fixes, then try it on a second Mac
-6. Demo video: linked at the top of README.md (a Drive link). The website shows none
+6. Demo video: demos/product-demo.mp4, linked in README.md. Later: a cut with all ten languages. The website shows none
 7. Social posts are done (27 Dec). Left: the feedback form and the link on Discord
 
 ## Not built

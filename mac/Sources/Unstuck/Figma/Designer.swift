@@ -23,6 +23,7 @@ enum Designer {
   private static func choice(_ values: [String]) -> [String: Any] { ["type": "string", "enum": values] }
 
   /// Only what a node needs is written: a field for every property ran past the reply limit.
+  /// `text` is asked of every node ("" when it has none), because left optional it was left out of text nodes too.
   private static func object(_ properties: [String: Any], required: [String]) -> [String: Any] {
     ["type": "object", "properties": properties, "required": required, "additionalProperties": false]
   }
@@ -35,7 +36,7 @@ enum Designer {
       "color": string, "color2": string, "stroke": string, "radius": number, "shadow": ["type": "boolean"],
       "text": string, "font": string, "weight": choice(Design.weights), "size": number,
       "width": number, "height": number, "x": number, "y": number, "image": string,
-    ], required: ["id", "type"])
+    ], required: ["id", "type", "text"])
     return object(["format": choice(Design.sizes.keys.sorted()), "background": string, "background2": string, "nodes": ["type": "array", "items": node]],
                   required: ["format", "background", "nodes"])
   }

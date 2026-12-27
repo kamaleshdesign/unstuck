@@ -50,7 +50,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Hold to talk, live words, spoken replies, opening apps | Works |
 | "Hey Unstuck" | Works, but is sometimes missed through speakers |
 | Video in DaVinci Resolve | On a test project, cutting silences and making it vertical works by voice. With captions it has been run with a typed sentence, not said aloud in full |
-| Design in Figma | The plugin runs and connects in Figma desktop. In tests on 27 December the designs from Sarvam-105B came back without any text, so a poster has not been drawn by voice |
+| Design in Figma | On 27 December a typed sentence drew a poster with its title in Figma desktop. Some shapes came out empty, so it is not yet a poster to post. Not yet tried by voice from start to finish |
 | Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized |
 
 ## Sarvam models used
@@ -62,7 +62,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
 | Mayura v1 | Translates the English reply before it is spoken in another language | [`Voice/Language.swift`](mac/Sources/Unstuck/Voice/Language.swift) |
 
-A finished design is also sent to `gemma4`, served by Sarvam, to look for visible problems. That check has not been tested yet.
+A finished design is also sent to `gemma4`, an open model on [Sarvam's Token Factory](https://docs.sarvam.ai/api/token-factory), to look for visible problems. On 27 December it looked at a real poster in Figma and reported one fault. The redraw that follows a fault has not been confirmed.
 
 ## Without a Sarvam key
 

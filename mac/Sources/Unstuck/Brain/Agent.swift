@@ -55,6 +55,10 @@ struct Agent {
     actions.last?.tool == "press" && actions.last?.value == "Equals"
   }
 
+  nonisolated static func finishesADesign(_ actions: [Action]) -> Bool {
+    actions.last?.tool == "design" || actions.last?.tool == "change_design"
+  }
+
   func run(_ goal: String) async throws -> String {
     var log: [String] = []
     var seen: [String: Int] = [:]
@@ -134,6 +138,8 @@ struct Agent {
       if succeeded == move.actions.count, Agent.finishesASum(move.actions) { return "Done. The answer is on the screen." }
       // The same for a poem or a letter: once its lines are typed, there is nothing left to find out.
       if succeeded == move.actions.count, Agent.finishesAPiece(move.actions) { return "Done. It is written on the screen." }
+      // A design is finished once it is drawn and checked. Asked again, the model keeps restyling it.
+      if succeeded == move.actions.count, Agent.finishesADesign(move.actions) { return "Done. The design is in Figma, ready to edit." }
     }
     throw Sarvam.Failure("This took more steps than I allow in one go. Try a smaller piece of it.")
   }

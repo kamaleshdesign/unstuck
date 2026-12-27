@@ -11,7 +11,8 @@ enum AppTools {
       progress("Opening \(name)")
       guard let running = await Apps.open(apps[name]!) else { throw Sarvam.Failure("I could not open \(name).") }
       // Chess keeps its board. "Play a game" is not a request to throw it away.
-      if flag != true || name == "Chess" {
+      // A new Figma window is its home screen, with every project name on it, and the plugin draws in the open file.
+      if flag != true || name == "Chess" || name == "Figma" {
         // Resolve takes a while before it can be scripted.
         if name.contains("DaVinci") { try await Task.sleep(for: .seconds(15)) }
         // Chess brings back its board before it takes a press.

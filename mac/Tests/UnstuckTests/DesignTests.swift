@@ -103,3 +103,14 @@ private func node(_ id: String, _ parent: String?, _ type: String, color: String
   #expect(code.count == 6)
   #expect(!code.contains(where: { "O0I1".contains($0) }))
 }
+
+@Test func asksForTextOnEveryNode() {
+  let properties = Designer.designSchema["properties"] as? [String: Any]
+  let node = (properties?["nodes"] as? [String: Any])?["items"] as? [String: Any]
+  #expect((node?["required"] as? [String])?.contains("text") == true)
+}
+
+@Test func stopsOnceTheDesignIsDrawn() {
+  #expect(Agent.finishesADesign([Action(tool: "open_app", value: "Figma"), Action(tool: "design")]))
+  #expect(!Agent.finishesADesign([Action(tool: "design"), Action(tool: "open_app", value: "Reminders")]))
+}

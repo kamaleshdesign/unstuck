@@ -295,7 +295,7 @@ async function update(job     )               {
 }
 
 async function picture(job     )               {
-  const node      = await figma.getNodeByIdAsync(job.id);
+  const node      = await figma.getNodeByIdAsync(job.node);
   if (!node) throw new Error("That frame is gone.");
   const bytes = await node.exportAsync({ format: "PNG", constraint: { type: "WIDTH", value: 720 } });
   return { png: figma.base64Encode(bytes) };

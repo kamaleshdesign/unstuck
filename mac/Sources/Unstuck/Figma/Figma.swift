@@ -111,7 +111,7 @@ final class Figma {
     // Look at it once, and fix what is visibly wrong.
     do {
       progress("Checking the design")
-      let shot = try await call(["op": "picture", "id": drawn.id], as: Picture.self)
+      let shot = try await call(["op": "picture", "node": drawn.id], as: Picture.self)
       let faults = try await Designer.problems(png: shot.png, ai: ai)
       if !faults.isEmpty {
         log.notice("design check found \(faults.count) faults")

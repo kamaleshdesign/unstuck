@@ -65,7 +65,6 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Import the plugin in Figma desktop, type the pairing code, check it shows Connected
 - "Design an Instagram poster for our Pongal event, orange and blue" from start to finish, including the question about date and venue
 - "Make the title bigger", "try it in green", "give me two more options"
-- The gemma4 picture check has not been run against the real service
 - Changes to an existing design are not contrast checked
 - Starting the plugin from Figma's menu through Accessibility is not built
 
@@ -86,9 +85,9 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - A leave letter once got a made-up reason and once a made-up date. The prompt now asks for blanks; this is not enforced in code
 - The model sometimes adds captions or asks to save or export when nobody asked
 
-## Figma poster (27 Dec, evening)
-- The plugin is imported in Figma desktop on this Mac and pairs with the app
-- Bug: `Unstuck --design` returns nodes with no text, for the Pongal sentence too, so nothing is drawn
-- Likely fix, not tested: in `Figma/Designer.swift`, `designSchema`, make the node's required list `["id", "type", "text"]`. Then rebuild, choose Always Allow and run `--design` once
-- While designing, the model may call `open_app Figma` with a new file. That opens Figma's home screen, with every project name on it, and `look` then reads it. Stop it doing that before recording
-- Then record the Gujarati poster, and run the gemma4 picture check once
+## Figma poster (27 Dec, night)
+- Fixed: designs came back with no text; the picture check got "That frame is gone"; the model kept restyling after a design; a new Figma window showed the home screen
+- gemma4 ran once on a real poster and reported one fault. Whether the redraw happened is not confirmed (nothing logs it)
+- Still wrong: empty cards and a stretched ellipse on the poster, and the first `design` call of a task can fail before the second works
+- The Gujarati poster clip was skipped; Gujarati uses the Calculator clip
+- After a rebuild the Keychain asks for the password again. Type nothing from a script until it is allowed

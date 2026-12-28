@@ -334,6 +334,7 @@ enum Check {
       let text = try await session.finish()
       print(String(format: "Final after %.1f s", Date().timeIntervalSince(asked)))
       print("Saaras heard: \(text)")
+      await session.settled()
       print("Language: \(session.language ?? "not told")")
       print("Live partials: \(partials), last: \(last)")
       print("Socket: \(session.fellBack ? "failed, used the REST fallback" : "worked")")

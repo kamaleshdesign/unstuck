@@ -64,3 +64,15 @@ import Testing
   _ = try await agent.run("Write a leave letter")
   #expect(wrote == ["Leave on [Date]."])
 }
+
+@Test func theWordsDoNotWaitForTheLanguage() async throws {
+  let slow: Saaras.Rest = { _, _ in
+    try await Task.sleep(for: .milliseconds(600))
+    return ("", "ta-IN")
+  }
+  let naming = Saaras.name(Task { try await slow(Data(), "") }, otherwise: "en-IN", limit: .seconds(3))
+  #expect(await naming.value == "ta-IN")
+  // Too slow to wait for: the socket's answer stands.
+  let late = Saaras.name(Task { try await slow(Data(), "") }, otherwise: "en-IN", limit: .milliseconds(100))
+  #expect(await late.value == "en-IN")
+}

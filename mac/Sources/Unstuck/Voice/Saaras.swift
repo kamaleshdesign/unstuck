@@ -22,6 +22,7 @@ final class Saaras: Sendable {
   private let usedRest = Mutex(false)
   var fellBack: Bool { usedRest.withLock { $0 } }
   private let detected = Mutex<String?>(nil)
+  private let naming = Mutex<Task<String?, Never>?>(nil)
   /// The language the person spoke, known once the final words are in.
   var language: String? { detected.withLock { $0 } }
   private let sender: Task<Void, Error>
@@ -82,6 +83,27 @@ final class Saaras: Sendable {
     }
   }
 
+  /// The second answer's language, unless it takes longer than it is worth.
+  static func name(_ second: Task<(text: String, language: String?), Error>, otherwise: String?, limit: Duration) -> Task<String?, Never> {
+    Task {
+      let tooLong = Task {
+        try await Task.sleep(for: limit)
+        second.cancel()
+      }
+      defer { tooLong.cancel() }
+      return await withTaskCancellationHandler {
+        do { return try await second.value.language ?? otherwise }
+        catch {
+          log.error("could not get the language: \(error.localizedDescription, privacy: .public)")
+          return otherwise
+        }
+      } onCancel: { second.cancel() }
+    }
+  }
+
+  /// Waits until the language is as well known as it will be.
+  func settled() async { _ = await naming.withLock { $0 }?.value }
+
   /// The person let go. Returns the final words.
   func finish() async throws -> String {
     outgoing.yield(.end)
@@ -94,24 +116,24 @@ final class Saaras: Sendable {
     }
     defer {
       giveUp.cancel()
-      second?.cancel()
       socket.cancel(with: .normalClosure, reason: nil)
     }
     return try await withTaskCancellationHandler {
       do {
         let (words, language) = try await receiver.value
-        // Knowing the language is not worth a long wait.
-        let tooLong = Task {
-          try await Task.sleep(for: .seconds(3))
-          second?.cancel()
-        }
-        defer { tooLong.cancel() }
-        var named: String?
-        do { named = try await second?.value.language }
-        catch { log.error("could not get the language: \(error.localizedDescription, privacy: .public)") }
         try Task.checkCancellation()
-        if detect { log.notice("language: socket \(language ?? "none", privacy: .public), second \(named ?? "none", privacy: .public)") }
-        detected.withLock { $0 = named ?? language }
+        detected.withLock { $0 = language }
+        // The words go on at once. The language is only needed by the time something is said.
+        if let second {
+          naming.withLock {
+            $0 = Task { [weak self] in
+              let named = await Saaras.name(second, otherwise: language, limit: .seconds(3)).value
+              log.notice("language: socket \(language ?? "none", privacy: .public), second \(named ?? "none", privacy: .public)")
+              self?.detected.withLock { $0 = named }
+              return named
+            }
+          }
+        }
         return words
       } catch {
         try Task.checkCancellation()

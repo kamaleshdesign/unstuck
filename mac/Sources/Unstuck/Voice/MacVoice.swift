@@ -10,7 +10,11 @@ protocol Hearing: AnyObject, Sendable {
   func cancel()
   /// The language spoken, if the hearing can tell.
   var language: String? { get }
+  /// Waits until the language is known.
+  func settled() async
 }
+
+extension Hearing { func settled() async {} }
 
 extension Saaras: Hearing {}
 

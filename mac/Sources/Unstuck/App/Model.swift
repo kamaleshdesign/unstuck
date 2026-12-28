@@ -89,6 +89,8 @@ final class Model: AgentUI {
   @ObservationIgnored private let canvas = Figma()
   /// The language the present task was spoken in. Only what is said aloud uses it.
   @ObservationIgnored private var language = Language.english
+  /// Still finding out which language was spoken.
+  @ObservationIgnored private var knowing: Task<Void, Never>?
   /// Everything the person has said for the present task.
   @ObservationIgnored private var said = ""
   var pairingCode: String { canvas.code }
@@ -366,7 +368,12 @@ final class Model: AgentUI {
           return reply(final)
         }
         language = Language.reply(to: hearing.language)
-        log.notice("replying in \(self.language, privacy: .public)")
+        knowing = Task {
+          await hearing.settled()
+          guard !Task.isCancelled else { return }
+          language = Language.reply(to: hearing.language)
+          log.notice("replying in \(self.language, privacy: .public)")
+        }
         try await answer(final)
       } catch {
         hearing.cancel()
@@ -537,6 +544,7 @@ final class Model: AgentUI {
     if answering == nil { woken = false }
     if answering != nil { return reply(text) }
     set(.thinking, text)
+    knowing?.cancel()
     language = Language.english
     work = Task {
       do { try await answer(text) } catch { finishWithError(error) }
@@ -609,6 +617,7 @@ final class Model: AgentUI {
               self?.status("Reading \(file.lastPathComponent)")
               let data = try await Task.detached { try Data(contentsOf: file) }.value
               // The language of the paper is not known. Bills here are mostly English; "indic" is the general reader.
+              await self?.knowing?.value
               let language = self?.language == Language.english ? "en-IN" : "indic"
               return try await Documents.letter(data, name: file.lastPathComponent, language: language, key: ai.key)
             },
@@ -669,6 +678,8 @@ final class Model: AgentUI {
 
   private func say(_ sentence: String) async throws {
     guard let ai else { return }
+    await knowing?.value
+    try Task.checkCancellation()
     set(.speaking, sentence)
     if ai.provider == .sarvam {
       try await Model.voice({ try await bulbul.speak(sentence, in: language, key: ai.key) }, else: { try await macVoice.speak(sentence) })

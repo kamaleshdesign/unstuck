@@ -144,6 +144,7 @@ import Testing
   let final = try await session.finish()
 
   #expect(final == "Cut the silences.")
+  await session.settled()
   #expect(session.language == "ta-IN")
   #expect(await partials.all == ["Cut the"])
   #expect(server.events == ["speech_start", "audio_input", "audio_input", "audio_input", "audio_input", "speech_end"])

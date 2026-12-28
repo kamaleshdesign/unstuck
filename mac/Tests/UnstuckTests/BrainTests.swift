@@ -132,3 +132,27 @@ private func word(_ text: String, _ start: Double, _ end: Double) -> Cut.Word { 
   #expect(ui.asked.count == 1)
   #expect(count.runs == 0)
 }
+
+@Test @MainActor func aSecondPartIsNotDroppedAfterASum() async throws {
+  let pressed = Count([
+    Move(steps: [], actions: [Action(tool: "press", value: "Equals")]),
+    Move(steps: [], actions: [Action(tool: "done", value: "Written.")]),
+  ])
+  let press = Tool(name: "press", help: "", run: { _, _ in pressed.runs += 1; return "Pressed." })
+  let agent = Agent(ui: FakeUI([]), world: { ([press], "") }, decide: { _, _, _, _ in pressed.moves.removeFirst() })
+  #expect(try await agent.run("Calculate 25 times 4, then write it in Notes") == "Written.")
+}
+
+@Test func knowsWhenATaskHasASecondPart() {
+  for two in ["Calculate 25 times 4, then write it in Notes", "Write a poem in TextEdit and save it",
+              "Add 2 and 3 and then tell me", "Design a poster, after that export it",
+              "Open the calculator and add 1 and 2 and write it in TextEdit", "Calculate 5 times 5, put it in a note"] {
+    #expect(Agent.hasSecondPart(two), "\(two)")
+  }
+  for one in ["Open the calculator and calculate 25 times 4 plus 68.", "Add 1250 and 375",
+              "Open TextEdit and write a short poem about love and AI in a new document.",
+              "Design an Instagram poster for our Pongal event, orange and blue.",
+              "Open Figma and make a new file."] {
+    #expect(!Agent.hasSecondPart(one), "\(one)")
+  }
+}

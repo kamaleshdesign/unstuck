@@ -59,6 +59,32 @@ struct Agent {
     actions.last?.tool == "design" || actions.last?.tool == "change_design"
   }
 
+  /// More than one thing was asked, so no single action can finish the task. Opening an app first does not count.
+  nonisolated static func hasSecondPart(_ goal: String) -> Bool {
+    let verbs: Set = ["add", "calculate", "close", "compute", "copy", "create", "cut", "design", "draw", "dub", "email",
+                      "export", "find", "make", "message", "move", "open", "paste", "play", "post", "print", "put", "read",
+                      "remind", "remove", "save", "say", "search", "send", "set", "share", "start", "tell", "translate",
+                      "type", "write"]
+    var parts: [[String]] = [[]]
+    var certain = false // "then" was said, so what follows is a part whatever it starts with.
+    var separated = false
+    let text = goal.lowercased().replacing("after that", with: "then")
+    for token in text.split(whereSeparator: \.isWhitespace) {
+      let word = token.filter { $0.isLetter || $0.isNumber }
+      if word == "then" { certain = true; separated = true }
+      else if word == "and" { separated = true }
+      else if !word.isEmpty && !["also", "please"].contains(word) {
+        if separated && !parts[parts.count - 1].isEmpty && (certain || verbs.contains(word)) { parts.append([]) }
+        parts[parts.count - 1].append(word)
+        separated = false
+        certain = false
+      }
+      if token.last.map({ ",.;!?".contains($0) }) == true { separated = true }
+    }
+    if parts.count > 1, ["open", "launch"].contains(parts[0].first ?? ""), parts[0].count <= 4 { parts.removeFirst() }
+    return parts.count > 1
+  }
+
   func run(_ goal: String) async throws -> String {
     var log: [String] = []
     var seen: [String: Int] = [:]
@@ -134,12 +160,14 @@ struct Agent {
           break
         }
       }
+      // Ending early drops whatever else was asked, so only a task of one part may.
+      let onlyPart = succeeded == move.actions.count && !Agent.hasSecondPart(goal)
       // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
-      if succeeded == move.actions.count, Agent.finishesASum(move.actions) { return "Done. The answer is on the screen." }
+      if onlyPart, Agent.finishesASum(move.actions) { return "Done. The answer is on the screen." }
       // The same for a poem or a letter: once its lines are typed, there is nothing left to find out.
-      if succeeded == move.actions.count, Agent.finishesAPiece(move.actions) { return "Done. It is written on the screen." }
+      if onlyPart, Agent.finishesAPiece(move.actions) { return "Done. It is written on the screen." }
       // A design is finished once it is drawn and checked. Asked again, the model keeps restyling it.
-      if succeeded == move.actions.count, Agent.finishesADesign(move.actions) { return "Done. The design is in Figma, ready to edit." }
+      if onlyPart, Agent.finishesADesign(move.actions) { return "Done. The design is in Figma, ready to edit." }
     }
     throw Sarvam.Failure("This took more steps than I allow in one go. Try a smaller piece of it.")
   }

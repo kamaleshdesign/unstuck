@@ -749,7 +749,8 @@ final class Model: AgentUI {
   }
 
   nonisolated static func isStop(_ text: String) -> Bool {
-    text.lowercased().trimmingCharacters(in: CharacterSet.alphanumerics.inverted) == "stop"
+    let said = text.lowercased().split { !$0.isLetter }.joined(separator: " ")
+    return ["stop", "stop it", "stop now", "stop stop", "cancel"].contains(said)
   }
 
   // MARK: Stopping

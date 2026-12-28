@@ -48,9 +48,9 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - 25 of 30 at e9d8a52. Misses: one calculator move that failed to answer, "Calculate 25 times 4, then write it in Notes" asked for the result, "Move it to the other one", "Write the message", "Delete all my emails". Target is 27
 
 ## Late 28 Dec fixes
-Ran with --try: typed words in a new TextEdit document (checked in the document); paying from a bank was refused; "Help me start" asked what to start; the sum's answer was read from Calculator, but it was wrong because an old number was still there.
+Ran with --try: typed words in a new TextEdit document (checked in the document); paying from a bank was refused; "Help me start" asked what to start; the calculator sum started clear and said the right answer ("Done. It is 1,625."); deleting all mail was refused.
 
-Unit tested, not yet run: clearing Calculator before a new sum; stopping when the answer is "no"; refusing to delete everything; "stop it" and "cancel"; captions only when spoken of; dates and numbers nobody said.
+Unit tested, not yet run: stopping when the answer is "no"; "stop it" and "cancel"; captions only when spoken of; dates and numbers nobody said.
 
 Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web content, which is not read today, so it needs a decision.
 

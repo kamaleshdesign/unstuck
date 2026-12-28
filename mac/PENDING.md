@@ -15,7 +15,9 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - "Yes, export it" and similar count as yes
 - Longer wait before sending short or non-English words
 - Resolve is waited for only until it answers, not for 15 seconds
-- One real try of a two part task in Calculator and TextEdit failed: the app in front was Figma, so look read it and the model kept asking for the answer. Run it again with the Mac left alone
+- The screen of a newly opened app is read before pressing or typing in it
+- The same words are not typed twice into the same place (unit test only)
+- "Calculate 25 times 4, then write it in TextEdit", typed into --try on 28 Dec: finished once, typing 100 three times before the fix above. The next run, with another app coming to the front, did not finish. The model cannot read the sum (bug 13) and sometimes works it out again
 
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"

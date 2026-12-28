@@ -54,6 +54,9 @@ Unit tested, not yet run: stopping when the answer is "no"; "stop it" and "cance
 
 Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web content, which is not read today, so it needs a decision.
 
+## Voice test of the bill and dubbing sentences (29 Dec, about 2 AM): not done
+No key press, mic button or Talk from the person reached the app's log, though a key press sent by a test did. The app also closed once, at 01:55:16, with no crash report found. Cause not found: check this first, then say both sentences.
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

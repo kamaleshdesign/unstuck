@@ -91,6 +91,22 @@ enum Check {
     }
   }
 
+  /// `Unstuck --dictate speech.wav` prints what Dictate heard and what it wrote.
+  static func dictate(_ path: String) async -> Bool {
+    guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
+    guard let wav = try? Data(contentsOf: URL(fileURLWithPath: path)) else { print("No such file."); return false }
+    do {
+      let start = Date()
+      let result = try await Dictate.clip(wav, key: key)
+      print("Wrote: \(result.text)")
+      print(String(format: "Language %@, cleaned %@, took %.1f s", result.language ?? "not told", result.cleaned ? "yes" : "no", Date().timeIntervalSince(start)))
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   /// `Unstuck --prism "task | what was done | more that was done"` prints what Prism makes of it.
   static func prism(_ text: String) async -> Bool {
     guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }

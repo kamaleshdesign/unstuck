@@ -18,6 +18,24 @@ enum Sarvam {
     return r
   }
 
+  /// Plain fields and one file, as `multipart/form-data`.
+  static func form(_ request: inout URLRequest, fields: [(String, String)], file: (name: String, type: String, data: Data)) {
+    let boundary = "unstuck-\(UUID().uuidString)"
+    var body = Data()
+    func line(_ s: String) { body.append(Data((s + "\r\n").utf8)) }
+    for (name, value) in fields {
+      line("--\(boundary)"); line("Content-Disposition: form-data; name=\"\(name)\""); line(""); line(value)
+    }
+    line("--\(boundary)")
+    // A quote or a new line in a file's name would break out of the header.
+    let name = file.name.map { "\"\r\n".contains($0) || $0.isNewline ? "-" : String($0) }.joined()
+    line("Content-Disposition: form-data; name=\"file\"; filename=\"\(name)\""); line("Content-Type: \(file.type)"); line("")
+    body.append(file.data)
+    line(""); line("--\(boundary)--")
+    request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+    request.httpBody = body
+  }
+
   typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
   /// Only for calls that read or make something at the provider: a passing fault is tried twice more.

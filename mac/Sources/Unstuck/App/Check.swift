@@ -209,7 +209,9 @@ enum Check {
         // Asked about, and refused, by the console: no file is sent from here.
         let paper = Documents.tool(files: Documents.files(), read: { _ in throw Sarvam.Failure("Not sent from --try.") },
                                    ask: { _ in "no" }, remind: { _, _ in })
-        return ([AppTools.open(apps) { _ in }, paper] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
+        let booth = Dub.tool(files: { Dub.file(for: Dub.spoken($0, in: goal)) }, dub: { _, _ in throw Sarvam.Failure("Not sent from --try.") })
+        if Dub.isAll(goal) { return ([booth], "") }
+        return ([AppTools.open(apps) { _ in }, paper, booth] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in
         print("So far: \(done.suffix(6))")

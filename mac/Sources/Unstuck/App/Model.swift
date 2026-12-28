@@ -611,13 +611,26 @@ final class Model: AgentUI {
             },
             remind: { try await Reminders.save($0, at: $1) }))
         }
+        if prism, Dub.mentioned(text) {
+          errands.append(Dub.tool(files: { Dub.file(for: Dub.spoken($0, in: text)) }, dub: { [weak self] file, language in
+            let name = Dub.languages[language] ?? language
+            self?.status("Dubbing into \(name). This takes about a minute.")
+            let data = try await Task.detached { try Data(contentsOf: file) }.value
+            let video = try await Dub.video(data, name: file.lastPathComponent, from: "auto", into: language, key: ai.key,
+                                            progress: { [weak self] done in await self?.status("Dubbing into \(name), \(done)%") })
+            let out = Dub.output(for: file, language: language)
+            try video.write(to: out, options: .withoutOverwriting)
+            return out
+          }))
+        }
+        if prism, Dub.isAll(text), let booth = errands.last { return ([booth], "") }
         return ([openApp] + errands + dictation + screen.tools + video + figma.tools,
                 resolve.state + "\n" + figma.state + "\n" + screen.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in
         self?.status("Thinking about the next step")
         // What went wrong, or what was pressed, so a failed task can be traced. Never the words typed.
-        if let last = done.last, !last.hasPrefix("Failed: type"), !last.hasPrefix("Did: type"), !last.hasPrefix("Did: read_document"), !last.hasPrefix("Did: set_reminder"), !last.hasPrefix("Failed: set_reminder"), !last.hasPrefix("Failed: read_document"), !last.hasPrefix("You asked"), !last.hasPrefix("The person answered") {
+        if let last = done.last, !last.hasPrefix("Failed: type"), !last.hasPrefix("Did: type"), !last.hasPrefix("Did: read_document"), !last.hasPrefix("Did: set_reminder"), !last.hasPrefix("Failed: set_reminder"), !last.hasPrefix("Failed: read_document"), !last.hasPrefix("Did: dub_video"), !last.hasPrefix("Failed: dub_video"), !last.hasPrefix("You asked"), !last.hasPrefix("The person answered") {
           log.notice("so far: \(last, privacy: .public)")
         }
         let asked = ContinuousClock.now

@@ -34,6 +34,12 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Not tried: the yes, the reminder offer, saving a reminder, the Reminders and folder permissions, a photo, a Tamil or Hindi letter
 - Calendar events are not built
 
+## Dubbing (built 28 Dec, not yet said by voice, so not in the README)
+- `--dub` dubbed a 5 second made-up clip into Hindi: preset voice, about ₹4, 60 seconds
+- --try reached the card for both "Dub the Unstuck sample video into Hindi" and "Dub this video into Hindi" (the newest export)
+- Not tried: the yes by voice, a video with non-English speech (source language is auto), a clip near 60 seconds, other target languages
+- The voice is always the preset one (ishita); cloning is not offered
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

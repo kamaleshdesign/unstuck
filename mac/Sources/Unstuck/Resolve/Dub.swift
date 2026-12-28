@@ -51,6 +51,88 @@ enum Dub {
     return request
   }
 
+  /// "Hindi" or "Hindi | product demo".
+  static func read(_ value: String?) -> (language: String, words: String)? {
+    let parts = (value ?? "").split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+    guard let code = languages.first(where: { $0.value.caseInsensitiveCompare(parts[0]) == .orderedSame })?.key else { return nil }
+    return (code, parts.count > 1 ? parts[1] : "")
+  }
+
+  static func mentioned(_ task: String) -> Bool {
+    task.range(of: #"\bdub(bed|bing)?\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+  }
+
+  /// Nothing else to do, so no app needs opening and no other tool is offered.
+  static func isAll(_ task: String) -> Bool { mentioned(task) && !Agent.hasSecondPart(task) }
+
+  /// The model's file words that the person really said.
+  static func spoken(_ words: String, in task: String) -> String {
+    words.split(separator: " ").filter { task.localizedCaseInsensitiveContains($0) }.joined(separator: " ")
+  }
+
+  /// The file named. "This video" means the newest export and nothing else: a file leaves the Mac, so it is never a guess.
+  static func find(_ words: String, exports: [URL], others: [URL]) -> URL? {
+    let empty: Set = ["the", "this", "that", "my", "a", "an", "of", "it", "video", "clip", "file", "export", "exported", "last", "latest", "new"]
+    let said = words.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { !empty.contains($0) }
+    if said.isEmpty { return exports.first }
+    var best: (url: URL, count: Int)?
+    for url in exports + others {
+      let name = url.deletingPathExtension().lastPathComponent.lowercased()
+      let count = said.filter { name.contains($0) }.count
+      if count > (best?.count ?? 0) { best = (url, count) }
+    }
+    return best?.url
+  }
+
+  /// Videos in a folder, newest first.
+  static func videos(in folder: URL) -> [URL] {
+    func date(_ url: URL) -> Date { (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
+    let found = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles)) ?? []
+    return found.filter { ["mp4", "mov", "m4v", "mkv"].contains($0.pathExtension.lowercased()) }.map { ($0, date($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
+  }
+
+  @MainActor static func file(for words: String) -> URL? {
+    let home = URL(fileURLWithPath: NSHomeDirectory())
+    return find(words, exports: videos(in: Video.exports),
+                others: ["Movies", "Downloads", "Desktop"].flatMap { videos(in: home.appendingPathComponent($0)) })
+  }
+
+  /// How long the sound is, read at once so the card can name the cost. A video with no sound has nothing to dub.
+  static func length(of video: URL) -> Double? {
+    guard let audio = try? AVAudioFile(forReading: video) else { return nil }
+    return Double(audio.length) / audio.fileFormat.sampleRate
+  }
+
+  /// "Dub this into Hindi." Nothing is sent, and nothing is spent, before a yes to a card with the file and the cost.
+  @MainActor static func tool(
+    files: @escaping @MainActor @Sendable (String) -> URL?,
+    length: @escaping @MainActor @Sendable (URL) -> Double? = { Dub.length(of: $0) },
+    dub: @escaping @MainActor @Sendable (URL, String) async throws -> URL
+  ) -> Tool {
+    /// The file named on the card. Nothing else is sent.
+    @MainActor final class Asked { var file: URL? }
+    let asked = Asked()
+    return Tool(
+      name: "dub_video",
+      help: "dubs a saved video of \(Int(longest)) seconds or less into another language. It works on the file, so do not open any app first. value is the language in English, then a vertical bar and the words the person used to describe the video. When they said only this video or the export, value is just the language.",
+      confirm: { value in
+        asked.file = nil
+        guard let wanted = read(value), let file = files(wanted.words), let seconds = length(file), seconds <= longest else { return nil }
+        asked.file = file
+        return "Send \(file.lastPathComponent) to Sarvam and dub it into \(languages[wanted.language]!)? It is \(Int(seconds.rounded(.up))) seconds, about ₹\(rupees(seconds))."
+      },
+      run: { value, _ in
+        guard let wanted = read(value) else { throw Sarvam.Failure("Say which language to dub into, such as Hindi.") }
+        guard let file = files(wanted.words) else {
+          throw Sarvam.Failure("I could not find that video. Export it first, or say part of its file name.")
+        }
+        if let seconds = length(file), seconds > longest { throw Sarvam.Failure("I can dub videos of \(Int(longest)) seconds or less.") }
+        guard file == asked.file else { throw Sarvam.Failure("I could not read the sound of that video.") }
+        let saved = try await dub(file, wanted.language)
+        return "Saved \(saved.lastPathComponent) beside the original."
+      })
+  }
+
   struct Network: Sendable {
     var send: @Sendable (URLRequest) async throws -> [String: Any] = { request in
       // Dubbing says in `message` what was wrong with a request. It never holds the key.

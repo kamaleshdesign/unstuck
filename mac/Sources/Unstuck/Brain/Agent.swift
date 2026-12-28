@@ -205,14 +205,16 @@ struct Agent {
             log.append("The person said no to: \(label)")
             missed[action.tool] = "You said no to one part."
             // Without the file there is nothing to go on with, and asking for it another way is pestering.
-            if action.tool == "read_document", !Agent.hasSecondPart(goal) { return Result(finished: false, reply: "All right, I did not send the file.") }
+            if ["read_document", "dub_video"].contains(action.tool), !Agent.hasSecondPart(goal) {
+              return Result(finished: false, reply: "All right, I did not send the \(action.tool == "dub_video" ? "video" : "file").")
+            }
             break
           }
         }
         do {
           told = try await tool.run(action.value, action.flag)
           log.append("Did: \(label). \(told)")
-          if ["take_dictation", "set_reminder", "read_document"].contains(action.tool) { once.insert(onceKey) }
+          if ["take_dictation", "set_reminder", "read_document", "dub_video"].contains(action.tool) { once.insert(onceKey) }
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
           // Another place to type: after a press, a new file or another app.
           if action.tool == "press" || (action.tool == "open_app" && (action.flag == true || action.value != front)) { typed = [] }
@@ -238,7 +240,7 @@ struct Agent {
         return Result(finished: true, reply: "Done. It is written on the screen.")
       }
       // What the document says is the answer.
-      if move.actions.last?.tool == "read_document", !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
+      if ["read_document", "dub_video"].contains(move.actions.last?.tool ?? ""), !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
       let usual: String? =
         // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
         Agent.finishesASum(move.actions) ? "Done. The answer is on the screen."

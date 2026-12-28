@@ -7,6 +7,16 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - The installed app has the latest code. The release on GitHub does not
 - The microphone heard nothing through Bluetooth earbuds once; the Mac's own microphone or a louder input fixes that
 
+## Fixed on 28 Dec, unit tested, not yet run for real
+- A task with a second part is not ended after a sum, several typed lines or a design
+- A task that failed or lost its place says what was not done, and the thread stays bent
+- A passing network fault at the provider is tried twice more
+- A voice that fails no longer fails the task or stops it listening for the answer
+- "Yes, export it" and similar count as yes
+- Longer wait before sending short or non-English words
+- Resolve is waited for only until it answers, not for 15 seconds
+- One real try of a two part task in Calculator and TextEdit failed: the app in front was Figma, so look read it and the model kept asking for the answer. Run it again with the Mac left alone
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

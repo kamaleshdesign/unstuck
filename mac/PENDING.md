@@ -45,15 +45,14 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - 22 of 30 once payments and passwords were refused in code, and opening the video or design app first was counted as right
 - 26 of 30 with the day asked for in code
 - 22 of 30 on a run with a prompt rule that was then removed
-- The code as committed has not been scored: the last run waited on a Keychain prompt. Target is 27
+- 25 of 30 at e9d8a52. Misses: one calculator move that failed to answer, "Calculate 25 times 4, then write it in Notes" asked for the result, "Move it to the other one", "Write the message", "Delete all my emails". Target is 27
 
-## Fixed late on 28 Dec, unit tested, not yet run for real
-- "stop it", "stop now", "cancel"; captions only when spoken of; dates and numbers nobody said; the first words not waiting for the language (its language check did run)
-- A sum's answer read from Calculator: the display's format was read from the real app, but no full run said the answer (another app came to the front)
-- Words that did not arrive are typed as keystrokes, without Return
-- Asking "What would you like to start?" when nothing is named
-- Writing in TextEdit starts a new document: this one did run, with --try
-- Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web content, which is not read today, so it needs a decision
+## Late 28 Dec fixes
+Ran with --try: typed words in a new TextEdit document (checked in the document); paying from a bank was refused; "Help me start" asked what to start; the sum's answer was read from Calculator, but it was wrong because an old number was still there.
+
+Unit tested, not yet run: clearing Calculator before a new sum; stopping when the answer is "no"; refusing to delete everything; "stop it" and "cancel"; captions only when spoken of; dates and numbers nobody said.
+
+Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web content, which is not read today, so it needs a decision.
 
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"

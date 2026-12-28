@@ -111,8 +111,17 @@ enum Check {
     let agent = Agent(
       ui: Console(),
       world: {
-        let front = NSWorkspace.shared.frontmostApplication?.localizedName
-        let screen = practice.contains(front ?? "") ? controls.world() : (tools: [], state: "")
+        let inPractice = { @MainActor in practice.contains(NSWorkspace.shared.frontmostApplication?.localizedName ?? "") }
+        var screen = inPractice() ? controls.world() : (tools: [], state: "")
+        // Another app may come to the front before a tool runs. It is never read or pressed.
+        screen.tools = screen.tools.map { tool in
+          var guarded = tool
+          guarded.run = { value, flag in
+            guard inPractice() else { throw Sarvam.Failure("A practice app is not in front.") }
+            return try await tool.run(value, flag)
+          }
+          return guarded
+        }
         return ([AppTools.open(apps) { _ in }] + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in

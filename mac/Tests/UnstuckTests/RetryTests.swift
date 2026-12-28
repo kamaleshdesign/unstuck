@@ -71,3 +71,17 @@ func aRefusalIsNeverTriedAgain(status: Int) async {
   }
   #expect(!fellBack)
 }
+
+@Test @MainActor func peopleGetLongerWhenTheyMayNotBeDone() {
+  // Indian languages arrive in English letters.
+  for words in ["enakku oru poster venum", "mujhe ek nayi file banao abhi", "இந்த வீடியோவை எடிட் செய்ய வேண்டும்"] {
+    #expect(Model.pause(after: words) == .milliseconds(2200), "\(words)")
+  }
+  for words in ["Open the", "Cut it", "I want to"] { #expect(Model.pause(after: words) == .milliseconds(2800), "\(words)") }
+  for words in ["Cut the silences and add captions", "Design an Instagram poster for our Pongal event",
+                "Open DaVinci Resolve and export the timeline"] {
+    #expect(Model.pause(after: words) == .milliseconds(1500), "\(words)")
+  }
+  // Stop, yes and no are whole sentences.
+  for words in ["Stop", "yes", "Yeah, sure", "No."] { #expect(Model.pause(after: words) == .milliseconds(1500), "\(words)") }
+}

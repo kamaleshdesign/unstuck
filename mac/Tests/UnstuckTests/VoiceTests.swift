@@ -252,7 +252,7 @@ final class FakeSaaras: @unchecked Sendable {
   #expect(Controls.canType(role: "AXTextField", subrole: "AXSearchField"))
 }
 
-@Test func anUnfinishedSentenceIsGivenLonger() {
+@Test @MainActor func anUnfinishedSentenceIsGivenLonger() {
   let done = Model.pause(after: "Cut the silences and add captions")
   #expect(Model.pause(after: "Cut the silences from this clip,") > done)
   #expect(Model.pause(after: "Cut the silences and") > done)

@@ -31,12 +31,29 @@ final class Model: AgentUI {
   static let hint = "Say \"Hey Unstuck\" and the task you keep avoiding."
   /// Shorter holds than this count as a tap.
   static let tap = Duration.milliseconds(300)
-  /// How long without a new word before a hands-free task is sent. Longer when the sentence is plainly unfinished.
-  nonisolated static func pause(after words: String) -> Duration {
-    let last = words.lowercased().split(separator: " ").last.map(String.init) ?? ""
-    let unfinished = words.hasSuffix(",") || ["and", "then", "also", "the", "a", "to", "from", "with", "in", "of"].contains(last)
-    return .milliseconds(unfinished ? 2500 : 1500)
+  /// How long without a new word before a hands-free task is sent. Longer when the person may not be done:
+  /// the sentence is plainly unfinished, very short, or in another language.
+  static func pause(after words: String) -> Duration {
+    let said = words.lowercased().split { $0.isWhitespace || $0.isPunctuation }.map(String.init)
+    if Model.isStop(words) || Safety.isYes(words) || said == ["no"] { return .milliseconds(1500) }
+    if said.count < 4 { return .milliseconds(2800) }
+    if words.hasSuffix(",") || ["and", "then", "also", "the", "a", "to", "from", "with", "in", "of"].contains(said.last ?? "") {
+      return .milliseconds(2500)
+    }
+    return .milliseconds(plainEnglish(words) ? 1500 : 2200)
   }
+
+  /// Indian languages arrive in English letters while the person talks, so the letters do not tell. The dictionary does.
+  private static func plainEnglish(_ words: String) -> Bool {
+    let names = Set(Saaras.keyterms.flatMap { $0.lowercased().split(separator: " ").map(String.init) })
+    let said = words.lowercased().split { $0.isWhitespace || ($0.isPunctuation && $0 != "'") }.map(String.init)
+    let unknown = said.filter { word in
+      !names.contains(word) && NSSpellChecker.shared.checkSpelling(
+        of: word, startingAt: 0, language: "en", wrap: false, inSpellDocumentWithTag: 0, wordCount: nil).location != NSNotFound
+    }
+    return words.allSatisfy { $0.isASCII || $0.isPunctuation } && unknown.count * 4 < said.count
+  }
+
   static let tooSoon = Duration.seconds(3)
 
   /// After waking, the first scraps may be the phrase itself: wait for what follows it.

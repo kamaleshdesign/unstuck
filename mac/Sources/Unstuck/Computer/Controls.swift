@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import ApplicationServices
 
 /// Reads the menus, buttons and text fields of the app in front. It presses one by its number, types into the
@@ -251,17 +252,57 @@ final class Controls {
                              mine: mine.contains { CFEqual($0, focus) })
   }
 
+  /// Some apps say they took the words and did not. An app that shows neither text nor a count is believed.
+  nonisolated static func arrived(before: (text: String, count: Int?), after: (text: String, count: Int?)) -> Bool {
+    if before.count == nil && after.count == nil && before.text.isEmpty && after.text.isEmpty { return true }
+    return before.count != after.count || before.text != after.text
+  }
+
+  /// Typed as keys, a new line could send a message.
+  nonisolated static func oneLine(_ words: String) -> String {
+    words.split(whereSeparator: \.isNewline).joined(separator: " ")
+  }
+
+  private func holds(_ focus: AXUIElement) -> (text: String, count: Int?) {
+    (text(focus, kAXValueAttribute), value(focus, kAXNumberOfCharactersAttribute) as? Int)
+  }
+
+  /// The words as keystrokes carrying Unicode, without Return.
+  private func keys(_ words: String) async throws {
+    // Secure input is on while a password is being typed anywhere.
+    guard !IsSecureEventInputEnabled() else { throw Sarvam.Failure("A password field is open, so I will not type.") }
+    let letters = Array(Controls.oneLine(words).utf16)
+    for start in stride(from: 0, to: letters.count, by: 20) {
+      let part = Array(letters[start..<min(start + 20, letters.count)])
+      for down in [true, false] {
+        guard let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down) else { continue }
+        event.flags = []
+        event.keyboardSetUnicodeString(stringLength: part.count, unicodeString: part)
+        event.post(tap: .cghidEventTap)
+      }
+      try await Task.sleep(for: .milliseconds(20))
+    }
+  }
+
   private func write(_ words: String?) async throws -> String {
     guard let words, !words.isEmpty else { throw Sarvam.Failure("There is nothing to type.") }
     guard let focus = typingPlace() else { throw Sarvam.Failure("The cursor is not in a place where I type. Press a text field first.") }
     progress("Typing")
     stale = true
     // Puts the words at the cursor, without keystrokes, so nothing can be sent by a new line.
+    let before = holds(focus)
     guard AXUIElementSetAttributeValue(focus, kAXSelectedTextAttribute as CFString, words as CFString) == .success else {
       throw Sarvam.Failure("This app did not take the words.")
     }
     mine.append(focus)
     try await Task.sleep(for: .milliseconds(400))
+    if !Controls.arrived(before: before, after: holds(focus)) {
+      // The same place must still have the cursor.
+      guard let now = typingPlace(), CFEqual(now, focus) else { throw Sarvam.Failure("This app did not take the words.") }
+      try await keys(words)
+      try await Task.sleep(for: .milliseconds(400))
+      guard Controls.arrived(before: before, after: holds(focus)) else { throw Sarvam.Failure("This app did not take the words.") }
+    }
     return "Typed the words."
   }
 

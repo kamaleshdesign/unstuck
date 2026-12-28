@@ -40,6 +40,21 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Not tried: the yes by voice, a video with non-English speech (source language is auto), a clip near 60 seconds, other target languages
 - The voice is always the preset one (ishita); cloning is not offered
 
+## Score on 30 sentences (`--score Tests/phrases.json`, first move only, made-up Mac, 28 Dec)
+- 14 of 30 on the first run (after Prism, Dictate, documents and dubbing; no run was made before Part 1)
+- 22 of 30 once payments and passwords were refused in code, and opening the video or design app first was counted as right
+- 26 of 30 with the day asked for in code
+- 22 of 30 on a run with a prompt rule that was then removed
+- The code as committed has not been scored: the last run waited on a Keychain prompt. Target is 27
+
+## Fixed late on 28 Dec, unit tested, not yet run for real
+- "stop it", "stop now", "cancel"; captions only when spoken of; dates and numbers nobody said; the first words not waiting for the language (its language check did run)
+- A sum's answer read from Calculator: the display's format was read from the real app, but no full run said the answer (another app came to the front)
+- Words that did not arrive are typed as keystrokes, without Return
+- Asking "What would you like to start?" when nothing is named
+- Writing in TextEdit starts a new document: this one did run, with --try
+- Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web content, which is not read today, so it needs a decision
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

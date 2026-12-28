@@ -106,3 +106,11 @@ import Testing
   for said in ["Open it.", "move that", "Help me start.", "help me get started"] { #expect(Agent.unclear(said) != nil, "\(said)") }
   for said in ["Open it in Figma", "Help me start my portfolio", "Export it", "Open Chess"] { #expect(Agent.unclear(said) == nil, "\(said)") }
 }
+
+@Test func knowsWhenTheWordsDidNotArrive() {
+  #expect(!Controls.arrived(before: ("abc", 3), after: ("abc", 3)))
+  #expect(Controls.arrived(before: ("abc", 3), after: ("abchello", 8)))
+  #expect(Controls.arrived(before: ("abc", 3), after: ("xyz", 3))) // A selection replaced by as many letters.
+  #expect(Controls.arrived(before: ("", nil), after: ("", nil))) // Nothing to compare: the app's own word is taken.
+  #expect(Controls.oneLine("a\nb\r\nc") == "a b c")
+}

@@ -186,3 +186,24 @@ private func word(_ text: String, _ start: Double, _ end: Double) -> Cut.Word { 
   #expect(Model.shown(steps, finished: false).map(\.done) == [true, false])
   #expect(Model.shown([Step(title: "A", done: false)], finished: true).map(\.done) == [true])
 }
+
+private let exportQuestion = "Export “Test clip.mp4” to Movies, Unstuck Exports?"
+
+@Test(arguments: ["Yes, export it", "Yes, do that", "Okay, go ahead", "Yeah, sure", "Please do it",
+                  "Yes, please export the clip.", "Sure, go ahead and export it", "OK, export to Movies"])
+func aNaturalYesCounts(answer: String) {
+  #expect(Safety.isYes(answer, to: exportQuestion))
+}
+
+@Test(arguments: ["Yes, but wait", "Okay, not now", "Yes, don't", "Sure, maybe", "Yes, if it is ready", "OK, export it later",
+                  "Yes, delete it", "Okay, what is it?", "Export it", "I said yes to them", "yes no", "Please don't do it",
+                  "Yes, it isn't ready", "ok?"])
+func anUnsureAnswerIsNotAYes(answer: String) {
+  #expect(!Safety.isYes(answer, to: exportQuestion))
+}
+
+@Test @MainActor func aNaturalYesRunsTheRiskyTool() async throws {
+  let count = Count([export, done])
+  _ = try await agent(FakeUI(["Yes, export it"]), count).run("export it")
+  #expect(count.runs == 1)
+}

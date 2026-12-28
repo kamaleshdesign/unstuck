@@ -195,7 +195,7 @@ struct Agent {
     var asked = question
     for _ in 0..<3 {
       let answer = try await ui.ask(asked)
-      if Safety.isYes(answer) { return true }
+      if Safety.isYes(answer, to: question) { return true }
       if Safety.isNo(answer) { return false }
       asked = "Please say yes or no. \(question)"
     }

@@ -126,6 +126,8 @@ enum Check {
       },
       decide: { goal, done, state, tools in
         print("So far: \(done.suffix(6))")
+        let front = state.split(separator: "\n").first { $0.hasPrefix("APP IN FRONT") } ?? "no screen read"
+        print("Screen: \(front), tools: \(tools.map(\.name).joined(separator: ", "))")
         let move = try await Brain.decide(goal: goal, log: done, state: state, tools: tools, ai: ai)
         print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "")" })")
         return move

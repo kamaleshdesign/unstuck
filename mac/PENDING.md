@@ -24,9 +24,8 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Narrowing the tools for video and design has not run for real
 - "Hey Unstuck" and the talk keys held by hand have not been seen in the log since Prism was connected. The voice run used the mic button
 
-## Dictate, "take this down" (built 28 Dec, not yet said by voice, so not in the README)
-- --try with a Bulbul recording in place of the microphone typed the Tamil sentence into a new TextEdit document
-- Not tried: the microphone, the 3 second pause, letting go of the keys, the 30 second limit, any app but TextEdit
+## Dictate, still to check
+- Ending it by letting go of the keys, the 30 second limit, and any app but TextEdit
 - Recordings over 30 seconds are not built
 
 ## Before submitting, in this order
@@ -44,6 +43,7 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Buttons on web pages
 
 ## Works
+- "Take this down", by voice on 28 Dec: "Hey Unstuck", a new TextEdit document, 8 seconds of speech, and Tamil typed into it
 - Sarvam Prism, by voice on 28 Dec: a Tamil task started with the mic button in TextEdit, ended on Prism's 0.89 after one question was answered
 - Signed app in /Applications, menu bar icon, floating bar
 - Hold ⌃⌥Space to talk, live words, Bulbul reply

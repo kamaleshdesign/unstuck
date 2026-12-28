@@ -88,6 +88,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Sarvam-105B | Picks the next actions and the design, as strict JSON | [`Brain/Brain.swift`](mac/Sources/Unstuck/Brain/Brain.swift), [`Figma/Designer.swift`](mac/Sources/Unstuck/Figma/Designer.swift) |
 | Sarvam Prism | Judges what kind of task it is, and whether every part is done before Unstuck says so | [`Brain/Judge.swift`](mac/Sources/Unstuck/Brain/Judge.swift) |
 | Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
+| Sarvam Dictate | "Take this down": types what you say, tidied, in your own language | [`Voice/Dictate.swift`](mac/Sources/Unstuck/Voice/Dictate.swift) |
 | Mayura v1 | Translates the English reply before it is spoken in another language | [`Voice/Language.swift`](mac/Sources/Unstuck/Voice/Language.swift) |
 
 A finished design is also sent to `gemma4`, an open model on [Sarvam's Token Factory](https://docs.sarvam.ai/api/token-factory), to look for visible problems. On 27 December it looked at a real poster in Figma and reported one fault. The redraw that follows a fault has not been confirmed.
@@ -178,6 +179,7 @@ You need the Figma desktop app. Once, choose Plugins, Development, Import plugin
 
 More sentences to try:
 
+- "Open a new TextEdit document and take this down." Wait for "Go ahead", speak in your language, then pause.
 - "Open Notes and make a new note."
 - "Open the calculator and calculate 25 times 4 plus 68."
 - "Export this timeline." It asks first and shows the file name and folder.

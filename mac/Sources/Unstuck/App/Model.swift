@@ -646,7 +646,8 @@ final class Model: AgentUI {
         log.notice("actions: \(move.actions.map(\.tool).joined(separator: ", "), privacy: .public)")
         return move
       })
-    if let verdict, verdict.kindChance >= 0.7 { agent.kind = verdict.kind }
+    if let verdict, verdict.kindChance >= 0.7 { agent.answer = { Controls.calculatorAnswer() }
+    agent.kind = verdict.kind }
     if prism { agent.judge = { goal, done in await Judge.ask(task: goal, done: done, key: ai.key) } }
     let result = try await agent.run(text)
     try Task.checkCancellation()

@@ -45,6 +45,8 @@ struct Agent {
   var kind: String? = nil
   /// Prism's view of whether every part is done. Nil, or no answer, leaves the rules below to decide.
   var judge: (@MainActor (_ goal: String, _ done: [String]) async -> Judge.Verdict?)? = nil
+  /// Reads the result of a sum.
+  var answer: (@MainActor () -> String?)?
 
   /// "Open the calculator", with nothing else asked for.
   nonisolated static func onlyOpens(_ goal: String) -> Bool {
@@ -241,9 +243,12 @@ struct Agent {
       }
       // What the document says is the answer.
       if ["read_document", "dub_video"].contains(move.actions.last?.tool ?? ""), !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
+      // Read once, for the reply and for anything still to be done with it.
+      let sum = Agent.finishesASum(move.actions) ? answer?() : nil
+      if let sum { log.append("Calculator shows \(sum).") }
       let usual: String? =
         // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
-        Agent.finishesASum(move.actions) ? "Done. The answer is on the screen."
+        Agent.finishesASum(move.actions) ? sum.map { "Done. It is \($0)." } ?? "Done. The answer is on the screen."
         // The same for a poem or a letter: once its lines are typed, there is nothing left to find out.
         : Agent.finishesAPiece(move.actions) ? "Done. It is written on the screen."
         // A design is finished once it is drawn and checked. Asked again, the model keeps restyling it.

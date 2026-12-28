@@ -74,6 +74,32 @@ final class Controls {
   }
 
   /// The tools and the state for this turn. Nothing is read until the model has asked to look.
+  /// The display's result: the last line that is a number and nothing else.
+  nonisolated static func shownNumber(_ lines: [String]) -> String? {
+    guard let last = lines.last?.filter({ !"\u{200E}\u{200F} ".contains($0) }) else { return nil }
+    return last.range(of: #"^[-−]?\d[\d,]*(\.\d+)?(e-?\d+)?$"#, options: .regularExpression) != nil ? last : nil
+  }
+
+  /// What Calculator shows. Static text is read in no other app.
+  static func calculatorAnswer() -> String? {
+    guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication, front.bundleIdentifier == "com.apple.calculator" else { return nil }
+    let root = AXUIElementCreateApplication(front.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 1)
+    func value(_ node: AXUIElement, _ name: String) -> CFTypeRef? {
+      var out: CFTypeRef?
+      AXUIElementCopyAttributeValue(node, name as CFString, &out)
+      return out
+    }
+    var lines: [String] = []
+    func walk(_ node: AXUIElement, depth: Int) {
+      if value(node, kAXRoleAttribute) as? String == kAXStaticTextRole, let line = value(node, kAXValueAttribute) as? String { lines.append(line) }
+      guard depth < 12 else { return }
+      for child in value(node, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, depth: depth + 1) }
+    }
+    if let window = value(root, kAXFocusedWindowAttribute) { walk(window as! AXUIElement, depth: 0) }
+    return shownNumber(lines)
+  }
+
   func world() -> (tools: [Tool], state: String) {
     // Offering look for an app that is never pressed, such as Resolve, only led the model into a loop
     // that dropped the rest of the task.

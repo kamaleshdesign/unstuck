@@ -20,3 +20,21 @@ import Testing
   #expect(!AppTools.wantsNewDocument("TextEdit", goal: "Open TextEdit"))
   #expect(!AppTools.wantsNewDocument("Notes", goal: "write hello in Notes"))
 }
+
+@Test func readsTheNumberOnTheDisplay() {
+  #expect(Controls.shownNumber(["\u{200E}25\u{200E}×\u{200E}4", "\u{200E}100"]) == "100")
+  #expect(Controls.shownNumber(["\u{200E}1,68,000"]) == "1,68,000" && Controls.shownNumber(["\u{200E}-2.5"]) == "-2.5")
+  #expect(Controls.shownNumber(["\u{200E}25×4"]) == nil && Controls.shownNumber([]) == nil)
+}
+
+@Test @MainActor func saysTheAnswerOfASum() async throws {
+  final class Quiet: AgentUI {
+    func steps(_ steps: [Step]) {}
+    func status(_ text: String) {}
+    func ask(_ question: String) async throws -> String { "no" }
+  }
+  let press = Tool(name: "press", help: "") { _, _ in "Pressed." }
+  var agent = Agent(ui: Quiet(), world: { ([press], "") }, decide: { _, _, _, _ in Move(steps: [], actions: [Action(tool: "press", value: "Equals")]) })
+  agent.answer = { "168" }
+  #expect(try await agent.run("Calculate 25 times 4 plus 68") == Agent.Result(finished: true, reply: "Done. It is 168."))
+}

@@ -86,6 +86,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | --- | --- | --- |
 | Saaras v4 | Turns your voice into words while you talk | [`Voice/Saaras.swift`](mac/Sources/Unstuck/Voice/Saaras.swift) |
 | Sarvam-105B | Picks the next actions and the design, as strict JSON | [`Brain/Brain.swift`](mac/Sources/Unstuck/Brain/Brain.swift), [`Figma/Designer.swift`](mac/Sources/Unstuck/Figma/Designer.swift) |
+| Sarvam Prism | Judges what kind of task it is, and whether every part is done before Unstuck says so | [`Brain/Judge.swift`](mac/Sources/Unstuck/Brain/Judge.swift) |
 | Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
 | Mayura v1 | Translates the English reply before it is spoken in another language | [`Voice/Language.swift`](mac/Sources/Unstuck/Voice/Language.swift) |
 

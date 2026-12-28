@@ -102,7 +102,8 @@ struct Agent {
     var did = false
     var typed: Set<String> = [] // Words already put where the cursor is now.
     var front: String? // The last app opened.
-    var dictated = false
+    var once: Set<String> = [] // What must not happen twice: asking for the words again, or a second reminder.
+    var told = "" // What the last action found.
     var missed: [String: String] = [:] // Tool name to why it did not happen.
     func unfinished() -> Result {
       Result(finished: false, reply: "Not all of it is done. " + missed.sorted { $0.key < $1.key }.map(\.value).joined(separator: " "))
@@ -185,9 +186,10 @@ struct Agent {
         }
         let label = [action.tool, action.value].compactMap { $0 }.joined(separator: " ")
         try repeated("\(label)|\(action.flag ?? false)")
-        // Nobody wants to be asked to say it all again.
-        if action.tool == "take_dictation", dictated {
-          log.append("Already taken down. If nothing else is left, answer done.")
+        // Nobody wants to say it all again, send a file twice or get two reminders.
+        let onceKey = action.tool == "take_dictation" ? action.tool : "\(action.tool) \(action.value ?? "")"
+        if once.contains(onceKey) {
+          log.append("Already done. If nothing else is left, answer done.")
           break
         }
         // The model cannot see what it typed, and typed it again.
@@ -202,17 +204,20 @@ struct Agent {
             refused.insert(question)
             log.append("The person said no to: \(label)")
             missed[action.tool] = "You said no to one part."
+            // Without the file there is nothing to go on with, and asking for it another way is pestering.
+            if action.tool == "read_document", !Agent.hasSecondPart(goal) { return Result(finished: false, reply: "All right, I did not send the file.") }
             break
           }
         }
         do {
-          log.append("Did: \(label). \(try await tool.run(action.value, action.flag))")
+          told = try await tool.run(action.value, action.flag)
+          log.append("Did: \(label). \(told)")
+          if ["take_dictation", "set_reminder", "read_document"].contains(action.tool) { once.insert(onceKey) }
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
           // Another place to type: after a press, a new file or another app.
           if action.tool == "press" || (action.tool == "open_app" && (action.flag == true || action.value != front)) { typed = [] }
           if action.tool == "open_app" { front = action.value }
           if action.tool == "type" { typed.insert(action.value ?? "") }
-          if action.tool == "take_dictation" { dictated = true }
           succeeded += 1
           did = true
           missed[action.tool] = nil
@@ -232,6 +237,8 @@ struct Agent {
       if move.actions.last?.tool == "take_dictation", !Agent.hasSecondPart(goal) {
         return Result(finished: true, reply: "Done. It is written on the screen.")
       }
+      // What the document says is the answer.
+      if move.actions.last?.tool == "read_document", !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
       let usual: String? =
         // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
         Agent.finishesASum(move.actions) ? "Done. The answer is on the screen."

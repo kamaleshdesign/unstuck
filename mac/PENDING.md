@@ -28,6 +28,12 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Ending it by letting go of the keys, the 30 second limit, and any app but TextEdit
 - Recordings over 30 seconds are not built
 
+## Reading a letter or bill, and reminders (built 28 Dec, not yet said by voice, so not in the README)
+- `--read` got who, amount, last date and what to do from a made-up bill
+- --try with the demo sentence chose read_document and asked "Send electricity-bill-SAMPLE.pdf to Sarvam to read it?"
+- Not tried: the yes, the reminder offer, saving a reminder, the Reminders and folder permissions, a photo, a Tamil or Hindi letter
+- Calendar events are not built
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes
@@ -38,7 +44,7 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 7. Social posts are done (27 Dec). Left: the feedback form and the link on Discord
 
 ## Not built
-- Reminders and calendar events
+- Calendar events
 - Opening files and websites
 - Buttons on web pages
 

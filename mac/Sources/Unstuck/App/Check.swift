@@ -183,7 +183,10 @@ enum Check {
             clip: { let r = try await Dictate.clip($0, key: ai.key); print("Dictate wrote: \(r.text)"); return r },
             write: { try await controls.put($0) }, announce: { print("Says: \($0)") })]
         }
-        return ([AppTools.open(apps) { _ in }] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
+        // Asked about, and refused, by the console: no file is sent from here.
+        let paper = Documents.tool(files: Documents.files(), read: { _ in throw Sarvam.Failure("Not sent from --try.") },
+                                   ask: { _ in "no" }, remind: { _, _ in })
+        return ([AppTools.open(apps) { _ in }, paper] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in
         print("So far: \(done.suffix(6))")

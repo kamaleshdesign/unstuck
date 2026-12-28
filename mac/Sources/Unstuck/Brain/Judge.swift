@@ -27,6 +27,8 @@ enum Judge {
     "apps": ["look", "press", "type", "scroll"],
     "video": ["import_video", "cut_silences", "make_vertical", "add_captions", "export"],
     "dictation": ["take_dictation", "look"],
+    "document": ["read_document"],
+    "reminder": ["set_reminder"],
     "design": ["connect_figma", "design", "change_design"],
   ]
 

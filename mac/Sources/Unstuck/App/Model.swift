@@ -557,6 +557,9 @@ final class Model: AgentUI {
     // Only after "Hey Unstuck": someone who pressed the keys or typed meant it.
     if woken && Judge.isChatter(verdict) { return close() }
     let apps = Apps.installed(), files = Video.files(for: text)
+    // Looked for only when the task speaks of one. macOS may stop to ask about a folder, so not on the main thread.
+    let aboutPaper = verdict?.kind == "document" || text.range(of: #"\b(bill|letter|document|notice|form|invoice|receipt|pdf)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+    let papers = prism && aboutPaper ? await Task.detached { Documents.files() }.value : []
     let openApp = AppTools.open(apps) { [weak self] in self?.status($0) }
     video.progress = { [weak self] in self?.status($0) }
     video.announce = { [weak self] in try await self?.say($0) }
@@ -590,13 +593,31 @@ final class Model: AgentUI {
           clip: { try await Dictate.clip($0, key: ai.key) },
           write: { try await controls.put($0) },
           announce: { [weak self] in try await self?.say($0) })] : []
-        return ([openApp] + dictation + screen.tools + video + figma.tools,
+        let announce: @MainActor @Sendable (String) async throws -> Void = { [weak self] in try await self?.say($0) }
+        var errands = [Reminders.tool(announce: announce)]
+        if prism, aboutPaper {
+          errands.append(Documents.tool(
+            files: papers,
+            read: { [weak self] file in
+              self?.status("Reading \(file.lastPathComponent)")
+              let data = try await Task.detached { try Data(contentsOf: file) }.value
+              // The language of the paper is not known. Bills here are mostly English; "indic" is the general reader.
+              let language = self?.language == Language.english ? "en-IN" : "indic"
+              return try await Documents.letter(data, name: file.lastPathComponent, language: language, key: ai.key)
+            },
+            ask: { [weak self] question in
+              guard let self else { throw CancellationError() }
+              return try await ask(question)
+            },
+            remind: { try await Reminders.save($0, at: $1) }))
+        }
+        return ([openApp] + errands + dictation + screen.tools + video + figma.tools,
                 resolve.state + "\n" + figma.state + "\n" + screen.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in
         self?.status("Thinking about the next step")
         // What went wrong, or what was pressed, so a failed task can be traced. Never the words typed.
-        if let last = done.last, !last.hasPrefix("Failed: type"), !last.hasPrefix("Did: type"), !last.hasPrefix("You asked"), !last.hasPrefix("The person answered") {
+        if let last = done.last, !last.hasPrefix("Failed: type"), !last.hasPrefix("Did: type"), !last.hasPrefix("Did: read_document"), !last.hasPrefix("Did: set_reminder"), !last.hasPrefix("Failed: set_reminder"), !last.hasPrefix("Failed: read_document"), !last.hasPrefix("You asked"), !last.hasPrefix("The person answered") {
           log.notice("so far: \(last, privacy: .public)")
         }
         let asked = ContinuousClock.now

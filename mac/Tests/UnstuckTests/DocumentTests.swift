@@ -52,3 +52,93 @@ private final class Server: Sendable {
   let server = Server([#"{"job_id":"j1"}"#, #"{"status":"rejected"}"#])
   await #expect(throws: Sarvam.Failure.self) { _ = try await server.letter() }
 }
+
+private let folder = URL(fileURLWithPath: "/tmp/docs")
+private func file(_ name: String) -> URL { folder.appendingPathComponent(name) }
+
+@Test func findsTheFileByTheWordsSaidNewestFirst() {
+  let files = [file("electricity-bill-jan.pdf"), file("Electricity Bill old.pdf"), file("water bill.pdf"), file("notes.txt")]
+  #expect(Documents.find("this electricity bill", in: files) == files[0])
+  #expect(Documents.find("the water bill", in: files) == files[2])
+  #expect(Documents.find("my passport", in: files) == nil)
+  // Words that name no file never pick one.
+  #expect(Documents.find("this document", in: files) == nil)
+  #expect(Documents.find(nil, in: files) == nil)
+}
+
+private let letter = Documents.Letter(what: "Electricity bill", sender: "Testville Power Board", due: "5 January 2027",
+                                      amount: "Rs. 1,840.00", mustDo: "Pay at a counter.")
+
+@Test func saysWhoWhatAndByWhen() {
+  #expect(Documents.summary(letter) == "Electricity bill from Testville Power Board. Amount: Rs. 1,840.00. Last date: 5 January 2027. What to do: Pay at a counter.")
+  let empty = Documents.summary(Documents.Letter())
+  #expect(empty.contains("I did not find a last date") && empty.contains("I did not find what to do"))
+}
+
+@MainActor private final class Reading {
+  var sent: [URL] = []
+  var asked: [String] = []
+  var reminders: [(String, Date)] = []
+  var answer = "yes"
+
+  func tool() -> Tool {
+    Documents.tool(
+      files: [file("electricity-bill.pdf")],
+      read: { self.sent.append($0); return letter },
+      ask: { self.asked.append($0); return self.answer },
+      remind: { self.reminders.append(($0, $1)) }, now: { Date(timeIntervalSince1970: 1_798_000_000) })
+  }
+}
+
+@Test @MainActor func asksBeforeTheFileLeavesTheMac() async throws {
+  let reading = Reading(), tool = reading.tool()
+  #expect(tool.confirm("electricity bill") == "Send electricity-bill.pdf to Sarvam to read it?")
+  let said = try await tool.run("electricity bill", nil)
+  #expect(reading.sent == [file("electricity-bill.pdf")])
+  #expect(said.hasPrefix("Electricity bill from Testville Power Board.") && said.hasSuffix("I set the reminder."))
+  #expect(reading.asked.count == 1 && reading.reminders.count == 1)
+}
+
+@Test @MainActor func aFileNobodyWasAskedAboutIsNeverSent() async {
+  let reading = Reading()
+  await #expect(throws: Sarvam.Failure.self) { _ = try await reading.tool().run("electricity bill", nil) }
+  #expect(reading.sent.isEmpty)
+  #expect(reading.tool().confirm("passport") == nil)
+}
+
+@Test @MainActor func onlyAClearYesSetsTheReminder() async throws {
+  for answer in ["no", "maybe later", ""] {
+    let reading = Reading(), tool = reading.tool()
+    reading.answer = answer
+    _ = tool.confirm("electricity bill")
+    let said = try await tool.run("electricity bill", nil)
+    #expect(reading.reminders.isEmpty && !said.contains("I set the reminder"))
+  }
+}
+
+@Test @MainActor func readingADocumentEndsTheTaskWithWhatItSays() async throws {
+  final class Yes: AgentUI {
+    func steps(_ steps: [Step]) {}
+    func status(_ text: String) {}
+    func ask(_ question: String) async throws -> String { "yes" }
+  }
+  var turns = 0
+  let tool = Tool(name: "read_document", help: "", confirm: { _ in "Send it?" }, run: { _, _ in "A bill from Testville." })
+  let agent = Agent(ui: Yes(), world: { ([tool], "") }, decide: { _, _, _, _ in turns += 1; return Move(steps: [], actions: [Action(tool: "read_document", value: "bill")]) })
+  let result = try await agent.run("I have been avoiding this electricity bill. What do I have to do?")
+  #expect(result == Agent.Result(finished: true, reply: "A bill from Testville.") && turns == 1)
+}
+
+@Test @MainActor func aNoToSendingEndsTheTaskThere() async throws {
+  final class No: AgentUI {
+    func steps(_ steps: [Step]) {}
+    func status(_ text: String) {}
+    func ask(_ question: String) async throws -> String { "no" }
+  }
+  var turns = 0, ran = 0
+  let tool = Tool(name: "read_document", help: "", confirm: { _ in "Send it?" }, run: { _, _ in ran += 1; return "" })
+  let agent = Agent(ui: No(), world: { ([tool], "") }, decide: { _, _, _, _ in turns += 1; return Move(steps: [], actions: [Action(tool: "read_document", value: "bill")]) })
+  let result = try await agent.run("What do I do about this bill?")
+  #expect(result == Agent.Result(finished: false, reply: "All right, I did not send the file."))
+  #expect(turns == 1 && ran == 0)
+}

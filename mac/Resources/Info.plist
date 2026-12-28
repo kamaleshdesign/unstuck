@@ -13,6 +13,10 @@
   <key>LSUIElement</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Unstuck uses the microphone to hear your task when you hold the talk keys, and, while "Hey Unstuck" is switched on, to listen for that phrase on your Mac.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Unstuck listens for "Hey Unstuck" on your Mac, and hears your task on your Mac when you use a provider other than Sarvam.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Unstuck adds a reminder when you ask for one.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Unstuck looks here for the letter or bill you name, and asks before sending it anywhere.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Unstuck looks here for the letter or bill you name, and asks before sending it anywhere.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Unstuck looks here for the letter or bill you name, and asks before sending it anywhere.</string>
   <key>NSAppleEventsUsageDescription</key><string>Unstuck asks other apps to open and act only when you give it a task.</string>
 </dict>
 </plist>

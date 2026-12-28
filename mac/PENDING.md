@@ -54,8 +54,11 @@ Unit tested, not yet run: stopping when the answer is "no"; "stop it" and "cance
 
 Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web content, which is not read today, so it needs a decision.
 
-## Voice test of the bill and dubbing sentences (29 Dec, about 2 AM): not done
-No key press, mic button or Talk from the person reached the app's log, though a key press sent by a test did. The app also closed once, at 01:55:16, with no crash report found. Cause not found: check this first, then say both sentences.
+## Voice test of the bill and dubbing sentences (29 Dec): not done
+- At 02:08 the mic button in the bar worked: Tamil speech was heard. It was not the bill sentence, so say both sentences again
+- Earlier tries reached nothing in the app's log. The Claude app was full screen, which hides the menu bar, and it has its own mic button: likely, not proven
+- Bug seen: asked to take dictation into Notes with no cursor, it repeated open_app and take_dictation until it gave up. It should make a new note, or say once where to click
+- The app closed once at 01:55:16, with no crash report found
 
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"

@@ -121,7 +121,7 @@ enum Check {
         print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "")" })")
         return move
       })
-    do { print("Done: \(try await agent.run(goal))"); return true }
+    do { let result = try await agent.run(goal); print("\(result.finished ? "Done" : "Not finished"): \(result.reply)"); return true }
     catch { print("Failed: \(error.localizedDescription)"); return false }
   }
 
@@ -151,7 +151,8 @@ enum Check {
     let start = Date()
     defer { video.stop() }
     do {
-      print("Done: \(try await agent.run(goal))")
+      let result = try await agent.run(goal)
+      print("\(result.finished ? "Done" : "Not finished"): \(result.reply)")
       print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
       return true
     } catch {

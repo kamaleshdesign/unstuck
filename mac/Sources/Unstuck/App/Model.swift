@@ -483,13 +483,22 @@ final class Model: AgentUI {
         log.notice("actions: \(move.actions.map(\.tool).joined(separator: ", "), privacy: .public)")
         return move
       })
-    let reply = try await agent.run(text)
+    let result = try await agent.run(text)
     try Task.checkCancellation()
-    steps = steps.map { Step(title: $0.title, done: true) }
-    loops = loops.map { Loop(id: $0.id, done: true) }
-    try await say(reply)
-    set(.idle, reply)
+    log.notice("task ended, finished: \(result.finished)")
+    if steps.isEmpty { loops = loops.map { Loop(id: $0.id, done: result.finished) } }
+    else { self.steps(Model.shown(steps, finished: result.finished)) }
+    try await say(result.reply)
+    set(.idle, result.reply)
     hideSoon()
+  }
+
+  /// The steps as the task ended. An unfinished task never shows every step done.
+  nonisolated static func shown(_ steps: [Step], finished: Bool) -> [Step] {
+    var shown = steps
+    if finished { for i in shown.indices { shown[i].done = true } }
+    else if shown.allSatisfy(\.done), !shown.isEmpty { shown[shown.count - 1].done = false }
+    return shown
   }
 
   private func say(_ sentence: String) async throws {

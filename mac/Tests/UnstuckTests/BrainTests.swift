@@ -36,7 +36,7 @@ private let done = Move(steps: [], actions: [Action(tool: "done", value: "Ready.
 
 @Test @MainActor func riskyToolsRunOnlyAfterAYes() async throws {
   let ui = FakeUI(["yes"]), count = Count([export, done])
-  #expect(try await agent(ui, count).run("export it") == "Ready.")
+  #expect(try await agent(ui, count).run("export it").reply == "Ready.")
   #expect(count.runs == 1)
   #expect(ui.asked == ["Export it?"])
 }
@@ -63,7 +63,7 @@ private let done = Move(steps: [], actions: [Action(tool: "done", value: "Ready.
 
 @Test @MainActor func aQuestionWithNoWordsIsNotAsked() async throws {
   let ui = FakeUI([]), count = Count([Move(steps: [], actions: [Action(tool: "ask")]), done])
-  #expect(try await agent(ui, count).run("export it") == "Ready.")
+  #expect(try await agent(ui, count).run("export it").reply == "Ready.")
   #expect(ui.asked.isEmpty)
   #expect(Brain.read(#"{"steps":[],"actions":[{"tool":"done","value":" ","flag":null}]}"#)?.actions == [Action(tool: "done")])
 }
@@ -128,7 +128,7 @@ private func word(_ text: String, _ start: Double, _ end: Double) -> Cut.Word { 
 
 @Test @MainActor func aNoIsNotAskedAgain() async throws {
   let ui = FakeUI(["no"]), count = Count([export])
-  #expect(try await agent(ui, count).run("export it") == "All right, I did not do it.")
+  #expect(try await agent(ui, count).run("export it").reply == "All right, I did not do it.")
   #expect(ui.asked.count == 1)
   #expect(count.runs == 0)
 }
@@ -140,7 +140,7 @@ private func word(_ text: String, _ start: Double, _ end: Double) -> Cut.Word { 
   ])
   let press = Tool(name: "press", help: "", run: { _, _ in pressed.runs += 1; return "Pressed." })
   let agent = Agent(ui: FakeUI([]), world: { ([press], "") }, decide: { _, _, _, _ in pressed.moves.removeFirst() })
-  #expect(try await agent.run("Calculate 25 times 4, then write it in Notes") == "Written.")
+  #expect(try await agent.run("Calculate 25 times 4, then write it in Notes").reply == "Written.")
 }
 
 @Test func knowsWhenATaskHasASecondPart() {
@@ -155,4 +155,34 @@ private func word(_ text: String, _ start: Double, _ end: Double) -> Cut.Word { 
               "Open Figma and make a new file."] {
     #expect(!Agent.hasSecondPart(one), "\(one)")
   }
+}
+
+@Test @MainActor func aFailedActionMeansTheTaskIsNotFinished() async throws {
+  let count = Count([Move(steps: [], actions: [Action(tool: "add_captions")]), done])
+  let captions = Tool(name: "add_captions", help: "", run: { _, _ in throw Sarvam.Failure("Resolve made no captions.") })
+  let agent = Agent(ui: FakeUI([]), world: { ([captions], "") }, decide: { _, _, _, _ in count.moves.removeFirst() })
+  let result = try await agent.run("Add captions")
+  #expect(!result.finished)
+  #expect(result.reply == "Not all of it is done. Resolve made no captions.")
+}
+
+@Test @MainActor func doneWithNothingDoneIsNotFinished() async throws {
+  let result = try await agent(FakeUI([]), Count([Move(steps: [], actions: [Action(tool: "done", value: "I cannot book flights.")])])).run("Book a flight")
+  #expect(result == Agent.Result(finished: false, reply: "I cannot book flights."))
+}
+
+@Test @MainActor func losingItsPlaceIsNotFinishingWhenMoreWasAsked() async throws {
+  let open = Move(steps: [], actions: [Action(tool: "open_app", value: "Notes")])
+  let count = Count([open, open, open])
+  let tool = Tool(name: "open_app", help: "", run: { _, _ in "Opened Notes." })
+  let agent = Agent(ui: FakeUI([]), world: { ([tool], "") }, decide: { _, _, _, _ in count.moves.removeFirst() })
+  let result = try await agent.run("Open Notes and write hello")
+  #expect(result == Agent.Result(finished: false, reply: "I opened Notes, but I am not sure the rest is done."))
+}
+
+@Test func theThreadStaysBentWhenNotFinished() {
+  let steps = [Step(title: "Open it", done: true), Step(title: "Write it", done: true)]
+  #expect(Model.shown(steps, finished: true).map(\.done) == [true, true])
+  #expect(Model.shown(steps, finished: false).map(\.done) == [true, false])
+  #expect(Model.shown([Step(title: "A", done: false)], finished: true).map(\.done) == [true])
 }

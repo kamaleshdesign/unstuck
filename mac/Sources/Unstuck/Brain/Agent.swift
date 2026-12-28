@@ -34,6 +34,9 @@ protocol AgentUI: AnyObject {
 struct Agent {
   static let maxTurns = 12
 
+  /// How a task ended. `finished` is true only when it was done as asked.
+  struct Result: Equatable, Sendable { var finished: Bool; var reply: String }
+
   var ui: AgentUI
   /// The tools that can work right now, and a description of the present state.
   var world: () async throws -> (tools: [Tool], state: String)
@@ -85,12 +88,17 @@ struct Agent {
     return parts.count > 1
   }
 
-  func run(_ goal: String) async throws -> String {
+  func run(_ goal: String) async throws -> Result {
     var log: [String] = []
     var seen: [String: Int] = [:]
     var refused: Set<String> = []
     var opened: Set<String> = []
     var lost = false
+    var did = false
+    var missed: [String: String] = [:] // Tool name to why it did not happen.
+    func unfinished() -> Result {
+      Result(finished: false, reply: "Not all of it is done. " + missed.sorted { $0.key < $1.key }.map(\.value).joined(separator: " "))
+    }
     func repeated(_ key: String) throws {
       seen[key, default: 0] += 1
       if seen[key]! > 3 { throw Sarvam.Failure("I kept trying the same thing and it did not work. Try saying the task another way.") }
@@ -107,19 +115,23 @@ struct Agent {
       // After that it gets no app the task did not name, and asking again ends the task.
       if move.actions.allSatisfy({ $0.tool == "open_app" && $0.flag != true && opened.contains($0.value ?? "") }) {
         let names = move.actions.compactMap(\.value).joined(separator: " and ")
-        if lost || Agent.onlyOpens(goal) { return "Opened \(names)." }
+        if Agent.onlyOpens(goal) { return Result(finished: true, reply: "Opened \(names).") }
+        if lost { return Result(finished: false, reply: "I opened \(names), but I am not sure the rest is done.") }
         lost = true
         log.append("\(names) is already open. Go on with the rest of the task, with look if it is inside the app, or answer done.")
         continue
       }
       if lost, move.actions.contains(where: { $0.tool == "open_app" && !opened.contains($0.value ?? "") && !goal.lowercased().contains(($0.value ?? "").lowercased()) }) {
-        return "Opened \(opened.sorted().joined(separator: " and "))."
+        return Result(finished: false, reply: "I opened \(opened.sorted().joined(separator: " and ")), but I am not sure the rest is done.")
       }
 
       var succeeded = 0
       for action in move.actions {
         try Task.checkCancellation()
-        if action.tool == "done" { return action.value ?? "All done." }
+        if action.tool == "done" {
+          if !missed.isEmpty { return unfinished() }
+          return Result(finished: did, reply: action.value ?? (did ? "All done." : "I did not do anything for that."))
+        }
         if action.tool == "ask" {
           // A question with no words is not worth bothering the person with.
           guard let question = action.value else {
@@ -135,16 +147,18 @@ struct Agent {
         guard let tool = now.tools.first(where: { $0.name == action.tool }) else {
           try repeated("missing|\(action.tool)")
           log.append("Failed: \(action.tool) cannot be used right now")
+          missed[action.tool] = "Something it needed cannot be used right now."
           break
         }
         let label = [action.tool, action.value].compactMap { $0 }.joined(separator: " ")
         try repeated("\(label)|\(action.flag ?? false)")
         if let question = tool.confirm(action.value) {
           // Asked and turned down already: the model wanting it again is no reason to ask again.
-          if refused.contains(question) { return "All right, I did not do it." }
+          if refused.contains(question) { return Result(finished: false, reply: "All right, I did not do it.") }
           guard try await approved(question) else {
             refused.insert(question)
             log.append("The person said no to: \(label)")
+            missed[action.tool] = "You said no to one part."
             break
           }
         }
@@ -152,22 +166,26 @@ struct Agent {
           log.append("Did: \(label). \(try await tool.run(action.value, action.flag))")
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
           succeeded += 1
+          did = true
+          missed[action.tool] = nil
           // Nothing more was asked, so do not spend another turn finding that out.
-          if action.tool == "open_app", action.flag != true, move.actions.count == 1, Agent.onlyOpens(goal) { return "Opened \(action.value ?? "it")." }
+          if action.tool == "open_app", action.flag != true, move.actions.count == 1, Agent.onlyOpens(goal) { return Result(finished: true, reply: "Opened \(action.value ?? "it").") }
         } catch {
           try Task.checkCancellation()
-          log.append("Failed: \(label) (\((error as? Sarvam.Failure)?.errorDescription ?? "it did not work"))")
+          let why = (error as? Sarvam.Failure)?.errorDescription
+          missed[action.tool] = why ?? "One part did not work."
+          log.append("Failed: \(label) (\(why ?? "it did not work"))")
           break
         }
       }
       // Ending early drops whatever else was asked, so only a task of one part may.
-      let onlyPart = succeeded == move.actions.count && !Agent.hasSecondPart(goal)
+      let onlyPart = succeeded == move.actions.count && missed.isEmpty && !Agent.hasSecondPart(goal)
       // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
-      if onlyPart, Agent.finishesASum(move.actions) { return "Done. The answer is on the screen." }
+      if onlyPart, Agent.finishesASum(move.actions) { return Result(finished: true, reply: "Done. The answer is on the screen.") }
       // The same for a poem or a letter: once its lines are typed, there is nothing left to find out.
-      if onlyPart, Agent.finishesAPiece(move.actions) { return "Done. It is written on the screen." }
+      if onlyPart, Agent.finishesAPiece(move.actions) { return Result(finished: true, reply: "Done. It is written on the screen.") }
       // A design is finished once it is drawn and checked. Asked again, the model keeps restyling it.
-      if onlyPart, Agent.finishesADesign(move.actions) { return "Done. The design is in Figma, ready to edit." }
+      if onlyPart, Agent.finishesADesign(move.actions) { return Result(finished: true, reply: "Done. The design is in Figma, ready to edit.") }
     }
     throw Sarvam.Failure("This took more steps than I allow in one go. Try a smaller piece of it.")
   }

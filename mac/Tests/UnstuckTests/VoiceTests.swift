@@ -282,7 +282,8 @@ final class FakeSaaras: @unchecked Sendable {
     ui: Silent(),
     world: { ([Tool(name: "open_app", help: "") { value, _ in opened.append(value ?? ""); return "Opened." }], "") },
     decide: { _, done, _, _ in Move(steps: [], actions: [Action(tool: "open_app", value: done.count < 2 ? "Calculator" : "Figma")]) })
-  #expect(try await agent.run("open Calculator and tidy up") == "Opened Calculator.")
+  let result = try await agent.run("open Calculator and tidy up")
+  #expect(result == Agent.Result(finished: false, reply: "I opened Calculator, but I am not sure the rest is done."))
   #expect(opened == ["Calculator"])
 }
 

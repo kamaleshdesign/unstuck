@@ -95,6 +95,8 @@ struct Agent {
     var opened: Set<String> = []
     var lost = false
     var did = false
+    var typed: Set<String> = [] // Words already put where the cursor is now.
+    var front: String? // The last app opened.
     var missed: [String: String] = [:] // Tool name to why it did not happen.
     func unfinished() -> Result {
       Result(finished: false, reply: "Not all of it is done. " + missed.sorted { $0.key < $1.key }.map(\.value).joined(separator: " "))
@@ -157,6 +159,11 @@ struct Agent {
         }
         let label = [action.tool, action.value].compactMap { $0 }.joined(separator: " ")
         try repeated("\(label)|\(action.flag ?? false)")
+        // The model cannot see what it typed, and typed it again.
+        if action.tool == "type", typed.contains(action.value ?? "") {
+          log.append("Already typed, it is there now. Do not type it again. If nothing else is left, answer done.")
+          break
+        }
         if let question = tool.confirm(action.value) {
           // Asked and turned down already: the model wanting it again is no reason to ask again.
           if refused.contains(question) { return Result(finished: false, reply: "All right, I did not do it.") }
@@ -170,6 +177,10 @@ struct Agent {
         do {
           log.append("Did: \(label). \(try await tool.run(action.value, action.flag))")
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
+          // Another place to type: after a press, a new file or another app.
+          if action.tool == "press" || (action.tool == "open_app" && (action.flag == true || action.value != front)) { typed = [] }
+          if action.tool == "open_app" { front = action.value }
+          if action.tool == "type" { typed.insert(action.value ?? "") }
           succeeded += 1
           did = true
           missed[action.tool] = nil

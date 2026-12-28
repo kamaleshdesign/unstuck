@@ -223,3 +223,23 @@ func anUnsureAnswerIsNotAYes(answer: String) {
   #expect(typed == [2])
   #expect(result.finished)
 }
+
+@Test @MainActor func theSameWordsAreNotTypedTwiceInOnePlace() async throws {
+  var typed: [String] = []
+  let type = Tool(name: "type", help: "", run: { value, _ in typed.append(value ?? ""); return "Typed." })
+  let press = Tool(name: "press", help: "", run: { _, _ in "Pressed." })
+  let words = Move(steps: [], actions: [Action(tool: "type", value: "100")])
+  let count = Count([words, words, words, Move(steps: [], actions: [Action(tool: "done", value: "Written.")])])
+  let agent = Agent(ui: FakeUI([]), world: { ([type, press], "") }, decide: { _, log, _, _ in count.logs.append(log); return count.moves.removeFirst() })
+  #expect(try await agent.run("Write 100").finished)
+  #expect(typed == ["100"])
+  #expect(count.logs.last?.last?.hasPrefix("Already typed") == true)
+
+  // After a press the cursor may be somewhere else, so the same words may be wanted again.
+  typed = []
+  let again = Count([words, Move(steps: [], actions: [Action(tool: "press", value: "Subject")]), words,
+                     Move(steps: [], actions: [Action(tool: "done", value: "Written.")])])
+  let second = Agent(ui: FakeUI([]), world: { ([type, press], "") }, decide: { _, _, _, _ in again.moves.removeFirst() })
+  _ = try await second.run("Write 100 twice")
+  #expect(typed == ["100", "100"])
+}

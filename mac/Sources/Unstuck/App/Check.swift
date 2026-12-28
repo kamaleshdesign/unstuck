@@ -91,6 +91,21 @@ enum Check {
     }
   }
 
+  /// `Unstuck --prism "task | what was done | more that was done"` prints what Prism makes of it.
+  static func prism(_ text: String) async -> Bool {
+    guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
+    let parts = text.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+    do {
+      let start = Date()
+      let verdict = try await Judge.verdict(task: parts.first ?? "", done: Array(parts.dropFirst()), key: key)
+      print(String(format: "kind %@ %.2f, finished %.2f, took %.1f s", verdict.kind, verdict.kindChance, verdict.finished, Date().timeIntervalSince(start)))
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   /// `Unstuck --look TextEdit` prints the controls the model would see. `Unstuck --try "..."` runs a sentence
   /// with open_app, look and press, answering no to every question, and only while TextEdit is the app used.
   static func look(_ name: String) async -> Bool {

@@ -38,3 +38,29 @@ import Testing
   agent.answer = { "168" }
   #expect(try await agent.run("Calculate 25 times 4 plus 68") == Agent.Result(finished: true, reply: "Done. It is 168."))
 }
+
+@Test func findsNumbersAndDatesNobodySaid() {
+  let goal = "Write a leave letter for five days"
+  #expect(Facts.invented(in: "I need 5 days of leave.", said: goal) == nil)
+  #expect(Facts.invented(in: "1. Rest\n2. Sleep\n3) Eat", said: goal) == nil)
+  #expect(Facts.invented(in: "Leave from 12 January 2027.", said: goal) == "12")
+  #expect(Facts.invented(in: "That makes 318.", said: "what is 250 plus 68, write it") == nil)
+  #expect(Facts.blank("From 12th January 2027 to 16 Jan, call 98765.", said: goal) == "From [Date] to [Date], call [Number].")
+  #expect(Facts.blank("Meet at 10:30 on 12/01/2027.", said: goal) == "Meet at [Time] on [Date].")
+}
+
+@Test @MainActor func aMadeUpDateIsSentBackOnceThenBlanked() async throws {
+  final class Quiet: AgentUI {
+    func steps(_ steps: [Step]) {}
+    func status(_ text: String) {}
+    func ask(_ question: String) async throws -> String { "no" }
+  }
+  var wrote: [String] = [], turns = 0
+  let type = Tool(name: "type", help: "") { value, _ in wrote.append(value ?? ""); return "Typed the words." }
+  let agent = Agent(ui: Quiet(), world: { ([type], "") }, decide: { _, _, _, _ in
+    turns += 1
+    return Move(steps: [], actions: turns < 3 ? [Action(tool: "type", value: "Leave on 12 January.")] : [Action(tool: "done", value: "ok")])
+  })
+  _ = try await agent.run("Write a leave letter")
+  #expect(wrote == ["Leave on [Date]."])
+}

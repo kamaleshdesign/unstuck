@@ -103,6 +103,7 @@ struct Agent {
     var extraRound = false // Prism has sent the task round once more. It does so only once.
     var did = false
     var typed: Set<String> = [] // Words already put where the cursor is now.
+    var sentBack = false // Made-up numbers are questioned once, then left blank.
     var front: String? // The last app opened.
     var once: Set<String> = [] // What must not happen twice: asking for the words again, or a second reminder.
     var told = "" // What the last action found.
@@ -179,6 +180,19 @@ struct Agent {
           let answer = try await ui.ask(question)
           log += ["You asked: \(question)", "The person answered: \(answer)"]
           break
+        }
+        var action = action
+        if action.tool == "type", let words = action.value {
+          // What the person said, what they answered and what was found. Not what was turned back.
+          let said = ([goal] + log.filter { $0.hasPrefix("The person answered:") || $0.hasPrefix("Did:") || $0.hasPrefix("Calculator shows") }).joined(separator: "\n")
+          if let made = Facts.invented(in: words, said: said) {
+            if !sentBack {
+              sentBack = true
+              log.append("Not typed: it has \(made), which the person never said. Leave out dates, times and amounts they did not give, or write [Date].")
+              break
+            }
+            action.value = Facts.blank(words, said: said)
+          }
         }
         guard let tool = tools.first(where: { $0.name == action.tool }) else {
           try repeated("missing|\(action.tool)")

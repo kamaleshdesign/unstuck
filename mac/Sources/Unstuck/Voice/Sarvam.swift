@@ -60,7 +60,7 @@ enum Sarvam {
         try await wait(asked.map { .seconds(min(max($0, 0), 20)) } ?? usual)
         continue
       }
-      guard status == 200 else { throw Failure(explain(status, provider), status: status) }
+      guard (200..<300).contains(status) else { throw Failure(explain(status, provider), status: status) }
       guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
         throw Failure("\(provider.name) sent an answer I could not read.")
       }

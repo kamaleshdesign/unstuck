@@ -91,6 +91,27 @@ enum Check {
     }
   }
 
+  /// `Unstuck --read file.pdf` sends the file to Document AI and prints what it found. It costs ₹1 a page.
+  static func read(_ path: String) async -> Bool {
+    guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
+    let url = URL(fileURLWithPath: path)
+    guard let data = try? Data(contentsOf: url) else { print("No such file."); return false }
+    do {
+      let start = Date()
+      let letter = try await Documents.letter(data, name: url.lastPathComponent, language: "en-IN", key: key)
+      print("What: \(letter.what ?? "not found")")
+      print("From: \(letter.sender ?? "not found")")
+      print("Due: \(letter.due ?? "not found")")
+      print("Amount: \(letter.amount ?? "not found")")
+      print("To do: \(letter.mustDo ?? "not found")")
+      print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   /// `Unstuck --dictate speech.wav` prints what Dictate heard and what it wrote.
   static func dictate(_ path: String) async -> Bool {
     guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }

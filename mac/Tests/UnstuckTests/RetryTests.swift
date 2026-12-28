@@ -99,3 +99,7 @@ func aRefusalIsNeverTriedAgain(status: Int) async {
   try await AppTools.until({ asked += 1; return false }, wait: { waited.append($0) })
   #expect(asked == 41 && waited.count == 40)
 }
+
+@Test func aNewJobAnsweredWith201IsASuccess() async throws {
+  #expect(try await Server([201]).send()["ok"] as? Bool == true)
+}

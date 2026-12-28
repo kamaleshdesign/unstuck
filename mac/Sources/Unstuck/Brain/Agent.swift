@@ -126,8 +126,10 @@ struct Agent {
       }
 
       var succeeded = 0
-      for action in move.actions {
+      for (place, action) in move.actions.enumerated() {
         try Task.checkCancellation()
+        // Another app is in front now. What was to be pressed or typed is chosen again, from its own screen.
+        if ["press", "type", "scroll"].contains(action.tool), move.actions[..<place].contains(where: { $0.tool == "open_app" }) { break }
         if action.tool == "done" {
           if !missed.isEmpty { return unfinished() }
           return Result(finished: did, reply: action.value ?? (did ? "All done." : "I did not do anything for that."))

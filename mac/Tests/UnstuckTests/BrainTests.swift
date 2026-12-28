@@ -207,3 +207,19 @@ func anUnsureAnswerIsNotAYes(answer: String) {
   _ = try await agent(FakeUI(["Yes, export it"]), count).run("export it")
   #expect(count.runs == 1)
 }
+
+@Test @MainActor func theScreenIsReadAgainBeforeTypingIntoAnAppJustOpened() async throws {
+  var turns = 0, typed: [Int] = []
+  let open = Tool(name: "open_app", help: "", run: { _, _ in "Opened TextEdit." })
+  let type = Tool(name: "type", help: "", run: { _, _ in typed.append(turns); return "Typed." })
+  let agent = Agent(ui: FakeUI([]), world: { turns += 1; return ([open, type], "") }, decide: { _, _, _, _ in
+    switch turns {
+    case 1: Move(steps: [], actions: [Action(tool: "open_app", value: "TextEdit"), Action(tool: "type", value: "100")])
+    case 2: Move(steps: [], actions: [Action(tool: "type", value: "100")])
+    default: Move(steps: [], actions: [Action(tool: "done", value: "Written.")])
+    }
+  })
+  let result = try await agent.run("Open TextEdit and write 100")
+  #expect(typed == [2])
+  #expect(result.finished)
+}

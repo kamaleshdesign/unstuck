@@ -91,6 +91,29 @@ enum Check {
     }
   }
 
+  /// `Unstuck --dub clip.mp4` dubs an English clip into Hindi and saves it beside the clip. It costs ₹40 a minute.
+  static func dub(_ path: String) async -> Bool {
+    guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
+    let url = URL(fileURLWithPath: path)
+    do {
+      let data = try Data(contentsOf: url)
+      let length = try await Dub.seconds(of: url)
+      guard length <= Dub.longest else { print("Only clips of 60 seconds or less."); return false }
+      print(String(format: "%.1f seconds, about ₹%d", length, Dub.rupees(length)))
+      let start = Date()
+      let video = try await Dub.video(data, name: url.lastPathComponent, from: "en-IN", into: "hi-IN", key: key,
+                                      progress: { print("\($0)%") })
+      let out = Dub.output(for: url, language: "hi-IN")
+      try video.write(to: out, options: .withoutOverwriting)
+      print("Saved \(out.path)")
+      print(String(format: "Took %.0f s", Date().timeIntervalSince(start)))
+      return true
+    } catch {
+      print("Failed: \(error.localizedDescription)")
+      return false
+    }
+  }
+
   /// `Unstuck --read file.pdf` sends the file to Document AI and prints what it found. It costs ₹1 a page.
   static func read(_ path: String) async -> Bool {
     guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }

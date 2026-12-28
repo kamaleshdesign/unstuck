@@ -211,7 +211,7 @@ enum Check {
                                    ask: { _ in "no" }, remind: { _, _ in })
         let booth = Dub.tool(files: { Dub.file(for: Dub.spoken($0, in: goal)) }, dub: { _, _ in throw Sarvam.Failure("Not sent from --try.") })
         if Dub.isAll(goal) { return ([booth], "") }
-        return ([AppTools.open(apps) { _ in }, paper, booth] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
+        return ([AppTools.open(apps, goal: goal) { _ in }, paper, booth] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in
         print("So far: \(done.suffix(6))")

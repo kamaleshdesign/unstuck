@@ -13,3 +13,10 @@ import Testing
   }
   for said in ["cut the silences and make it vertical", "clean this up for a reel"] { #expect(!Model.asksForCaptions(said), "\(said)") }
 }
+
+@Test func writingInTextEditStartsANewDocument() {
+  #expect(AppTools.wantsNewDocument("TextEdit", goal: "Open TextEdit and write a leave letter"))
+  #expect(AppTools.wantsNewDocument("TextEdit", goal: "type hello in TextEdit"))
+  #expect(!AppTools.wantsNewDocument("TextEdit", goal: "Open TextEdit"))
+  #expect(!AppTools.wantsNewDocument("Notes", goal: "write hello in Notes"))
+}

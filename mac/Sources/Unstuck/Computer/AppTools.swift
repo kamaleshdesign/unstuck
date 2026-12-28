@@ -19,7 +19,12 @@ enum AppTools {
     _ = await ready()
   }
 
-  @MainActor static func open(_ apps: [String: URL], progress: @escaping @MainActor @Sendable (String) -> Void) -> Tool {
+  /// TextEdit opens on its file picker, where nothing can be typed. A task that writes gets a new document.
+  nonisolated static func wantsNewDocument(_ app: String, goal: String) -> Bool {
+    app == "TextEdit" && goal.range(of: #"\b(write|type|draft|compose|jot|note down|take (this|that) down)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+  }
+
+  @MainActor static func open(_ apps: [String: URL], goal: String = "", progress: @escaping @MainActor @Sendable (String) -> Void) -> Tool {
     Tool(name: "open_app", help: "value is one app name from APPS, never empty. flag is true only when the person asks for a new file, note, document or window, else false.") { value, flag in
       guard let value, let name = Apps.match(value, in: Array(apps.keys)) else {
         throw Sarvam.Failure("There is no such app. Put one name from APPS in value.")
@@ -29,7 +34,7 @@ enum AppTools {
       guard let running = await Apps.open(apps[name]!) else { throw Sarvam.Failure("I could not open \(name).") }
       // Chess keeps its board. "Play a game" is not a request to throw it away.
       // A new Figma window is its home screen, with every project name on it, and the plugin draws in the open file.
-      if flag != true || name == "Chess" || name == "Figma" {
+      if (flag != true && !wantsNewDocument(name, goal: goal)) || name == "Chess" || name == "Figma" {
         if name.contains("DaVinci") { try await scriptable() }
         // Chess brings back its board before it takes a press.
         if name == "Chess" { try await Task.sleep(for: .seconds(3)) }

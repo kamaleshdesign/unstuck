@@ -565,7 +565,7 @@ final class Model: AgentUI {
     // Looked for only when the task speaks of one. macOS may stop to ask about a folder, so not on the main thread.
     let aboutPaper = verdict?.kind == "document" || text.range(of: #"\b(bill|letter|document|notice|form|invoice|receipt|pdf)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     let papers = prism && aboutPaper ? await Task.detached { Documents.files() }.value : []
-    let openApp = AppTools.open(apps) { [weak self] in self?.status($0) }
+    let openApp = AppTools.open(apps, goal: text) { [weak self] in self?.status($0) }
     video.progress = { [weak self] in self?.status($0) }
     video.announce = { [weak self] in try await self?.say($0) }
     canvas.progress = { [weak self] in self?.status($0) }

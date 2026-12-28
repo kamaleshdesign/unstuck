@@ -3,6 +3,7 @@ import AppKit
 import Carbon.HIToolbox
 import Speech
 import SwiftUI
+import Synchronization
 
 /// What Unstuck is doing right now, and the one place that changes it.
 @MainActor @Observable
@@ -90,6 +91,12 @@ final class Model: AgentUI {
   @ObservationIgnored private var answering: (id: UUID, waiting: CheckedContinuation<String, Error>)?
   @ObservationIgnored private var answerTask: Task<Void, Never>?
   @ObservationIgnored private var turnOfTask = 0
+  /// A dictation being recorded for `take_dictation`.
+  @MainActor private final class Taking {
+    var waiting: CheckedContinuation<Data, Error>?
+    nonisolated let audio = Mutex(Data())
+  }
+  @ObservationIgnored private var taking: Taking?
   private enum Source { case keys, wake, answer }
 
   @ObservationIgnored let hotkeys = Hotkeys()
@@ -241,7 +248,8 @@ final class Model: AgentUI {
 
   /// The talk keys went down, or the microphone button was used.
   func press() {
-    guard phase != .listening else { return }
+    // While words are being taken down, only letting go means anything.
+    guard phase != .listening, taking == nil else { return }
     // Silences speech at once. A waiting question keeps its task.
     if answering != nil { answerTask?.cancel(); hush() } else { halt() }
     pressedAt = .now
@@ -326,6 +334,7 @@ final class Model: AgentUI {
 
   /// The talk keys came up, or the microphone button was used again.
   func release() {
+    if taking != nil { return finishTaking() }
     guard phase == .listening, let hearing else { return }
     if ContinuousClock.now - pressedAt < Model.tap {
       log.notice("short tap, typing")
@@ -415,6 +424,86 @@ final class Model: AgentUI {
     }
   }
 
+  // MARK: Dictation
+
+  /// Dictate takes 30 seconds at most.
+  static let longestClip = Duration.seconds(29)
+
+  /// Says "Go ahead" and records until a 3 second pause or a key release. Returns a WAV file.
+  private func takeDown() async throws -> Data {
+    guard let ai else { throw CancellationError() }
+    try await say("Go ahead.")
+    turn += 1
+    let mine = turn
+    woken = false // Closes the wake listener, so the words are not taken for a new task.
+    set(.listening, "Listening. Just talk, I type it when you stop.")
+    wordsAt = nil
+    showBar(false)
+    let take = Taking()
+    // Saaras is here only to show the words arriving and to tell when they stop.
+    let hearing = Saaras(key: ai.key, detect: false) { [weak self] words in
+      guard let self, self.turn == mine, !words.isEmpty, words != self.line else { return }
+      self.line = words
+      self.wordsAt = .now
+    }
+    self.hearing = hearing
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { waiting in
+        take.waiting = waiting
+        taking = take
+        microphone.start(
+          onAudio: { [weak self] pcm, level in
+            take.audio.withLock { $0.append(pcm) }
+            hearing.send(pcm)
+            Task { @MainActor in
+              guard let self, self.turn == mine else { return }
+              self.level = Double(level)
+            }
+          },
+          onFailure: { [weak self] in
+            Task { @MainActor in self?.dropTaking(Sarvam.Failure("I could not open the microphone.")) }
+          })
+        let started = ContinuousClock.now
+        Task {
+          while turn == mine, taking != nil {
+            let now = ContinuousClock.now
+            let paused = wordsAt.map { now - $0 > .seconds(3) } ?? (now - started > .seconds(10))
+            if paused || now - started > Model.longestClip { return finishTaking() }
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+        }
+      }
+    } onCancel: {
+      Task { @MainActor [weak self] in self?.dropTaking(CancellationError()) }
+    }
+  }
+
+  private func finishTaking() {
+    guard let take = taking, let waiting = take.waiting else { return }
+    take.waiting = nil
+    hearing?.cancel()
+    hearing = nil
+    level = 0
+    set(.thinking, "Writing it down")
+    Task {
+      try? await Task.sleep(for: .milliseconds(150)) // Keep the end of the last word.
+      await microphone.stop()
+      // Stopped meanwhile: the words are not wanted any more.
+      guard taking === take else { return waiting.resume(throwing: CancellationError()) }
+      taking = nil
+      let pcm = take.audio.withLock { $0 }
+      log.notice("dictation, \(pcm.count / 32_000) seconds")
+      waiting.resume(returning: Saaras.wav(pcm.prefix(30 * 32_000)))
+    }
+  }
+
+  private func dropTaking(_ error: Error) {
+    guard let take = taking else { return }
+    taking = nil
+    take.waiting?.resume(throwing: error)
+    take.waiting = nil
+  }
+
   // MARK: Typing
 
   func beginTyping() {
@@ -491,7 +580,17 @@ final class Model: AgentUI {
         let screen = controls.world()
         // The model likes to export by itself. It is only offered when the person spoke of it.
         let video = resolve.tools.filter { $0.name != "export" || Model.asksToExport(self?.said ?? text) }
-        return ([openApp] + screen.tools + video + figma.tools,
+        // Dictate is Sarvam's, and needs its key.
+        let dictation = prism ? [Dictate.tool(
+          hasPlace: { controls.hasTypingPlace }, question: { controls.questionBeforeDictating() },
+          listen: { [weak self] in
+            guard let self else { throw CancellationError() }
+            return try await takeDown()
+          },
+          clip: { try await Dictate.clip($0, key: ai.key) },
+          write: { try await controls.put($0) },
+          announce: { [weak self] in try await self?.say($0) })] : []
+        return ([openApp] + dictation + screen.tools + video + figma.tools,
                 resolve.state + "\n" + figma.state + "\n" + screen.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in
@@ -647,6 +746,7 @@ final class Model: AgentUI {
     hush()
     answerTask?.cancel()
     drop()
+    dropTaking(CancellationError())
     video.stop()
     canvas.server.abandon()
     level = 0

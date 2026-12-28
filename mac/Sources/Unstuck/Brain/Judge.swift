@@ -26,6 +26,7 @@ enum Judge {
   private static let groups: [String: Set<String>] = [
     "apps": ["look", "press", "type", "scroll"],
     "video": ["import_video", "cut_silences", "make_vertical", "add_captions", "export"],
+    "dictation": ["take_dictation", "look"],
     "design": ["connect_figma", "design", "change_design"],
   ]
 

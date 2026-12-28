@@ -102,6 +102,7 @@ struct Agent {
     var did = false
     var typed: Set<String> = [] // Words already put where the cursor is now.
     var front: String? // The last app opened.
+    var dictated = false
     var missed: [String: String] = [:] // Tool name to why it did not happen.
     func unfinished() -> Result {
       Result(finished: false, reply: "Not all of it is done. " + missed.sorted { $0.key < $1.key }.map(\.value).joined(separator: " "))
@@ -150,7 +151,7 @@ struct Agent {
       for (place, action) in move.actions.enumerated() {
         try Task.checkCancellation()
         // Another app is in front now. What was to be pressed or typed is chosen again, from its own screen.
-        if ["press", "type", "scroll"].contains(action.tool), move.actions[..<place].contains(where: { $0.tool == "open_app" }) {
+        if ["press", "type", "scroll", "take_dictation"].contains(action.tool), move.actions[..<place].contains(where: { $0.tool == "open_app" }) {
           log.append("Not run yet: \(action.tool). Another app has just come to the front, so choose again from what it shows now.")
           break
         }
@@ -184,6 +185,11 @@ struct Agent {
         }
         let label = [action.tool, action.value].compactMap { $0 }.joined(separator: " ")
         try repeated("\(label)|\(action.flag ?? false)")
+        // Nobody wants to be asked to say it all again.
+        if action.tool == "take_dictation", dictated {
+          log.append("Already taken down. If nothing else is left, answer done.")
+          break
+        }
         // The model cannot see what it typed, and typed it again.
         if action.tool == "type", typed.contains(action.value ?? "") {
           log.append("Already typed, it is there now. Do not type it again. If nothing else is left, answer done.")
@@ -206,6 +212,7 @@ struct Agent {
           if action.tool == "press" || (action.tool == "open_app" && (action.flag == true || action.value != front)) { typed = [] }
           if action.tool == "open_app" { front = action.value }
           if action.tool == "type" { typed.insert(action.value ?? "") }
+          if action.tool == "take_dictation" { dictated = true }
           succeeded += 1
           did = true
           missed[action.tool] = nil
@@ -221,6 +228,10 @@ struct Agent {
       }
       // Some actions usually end a task, so another turn is not spent finding that out.
       guard succeeded == move.actions.count, missed.isEmpty else { continue }
+      // The person's own words are on the screen. There is nothing for Prism to weigh.
+      if move.actions.last?.tool == "take_dictation", !Agent.hasSecondPart(goal) {
+        return Result(finished: true, reply: "Done. It is written on the screen.")
+      }
       let usual: String? =
         // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
         Agent.finishesASum(move.actions) ? "Done. The answer is on the screen."

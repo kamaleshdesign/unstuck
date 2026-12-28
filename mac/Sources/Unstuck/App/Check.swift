@@ -153,7 +153,16 @@ enum Check {
           }
           return guarded
         }
-        return ([AppTools.open(apps) { _ in }] + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
+        // UNSTUCK_WAV stands in for the microphone when a task takes dictation.
+        var dictation: [Tool] = []
+        if let path = ProcessInfo.processInfo.environment["UNSTUCK_WAV"] {
+          dictation = [Dictate.tool(
+            hasPlace: { inPractice() && controls.hasTypingPlace }, question: { inPractice() ? controls.questionBeforeDictating() : nil },
+            listen: { try Data(contentsOf: URL(fileURLWithPath: path)) },
+            clip: { let r = try await Dictate.clip($0, key: ai.key); print("Dictate wrote: \(r.text)"); return r },
+            write: { try await controls.put($0) }, announce: { print("Says: \($0)") })]
+        }
+        return ([AppTools.open(apps) { _ in }] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in
         print("So far: \(done.suffix(6))")

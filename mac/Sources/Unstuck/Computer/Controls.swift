@@ -195,6 +195,29 @@ final class Controls {
     return holds > 0 && !mine ? "There is already writing here in \(app). Type into it?" : nil
   }
 
+  // MARK: Dictation, which types without having looked first
+
+  /// Reads the app in front, if it is not the one already read.
+  private func follow() {
+    if NSWorkspace.shared.frontmostApplication?.processIdentifier != app?.pid { read() }
+  }
+
+  var hasTypingPlace: Bool {
+    follow()
+    return typingPlace() != nil
+  }
+
+  func questionBeforeDictating() -> String? {
+    follow()
+    return app.flatMap { questionBeforeTyping(in: $0.name) }
+  }
+
+  /// Into the same kind of field as `type`, and never a password field.
+  func put(_ words: String) async throws {
+    follow()
+    _ = try await write(words)
+  }
+
   private func questionBeforeTyping(in name: String) -> String? {
     guard let focus = typingPlace() else { return nil }
     let holds = value(focus, kAXNumberOfCharactersAttribute) as? Int ?? text(focus, kAXValueAttribute).count

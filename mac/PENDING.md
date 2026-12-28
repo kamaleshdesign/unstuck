@@ -24,6 +24,11 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - Narrowing the tools for video and design has not run for real
 - "Hey Unstuck" and the talk keys held by hand have not been seen in the log since Prism was connected. The voice run used the mic button
 
+## Dictate, "take this down" (built 28 Dec, not yet said by voice, so not in the README)
+- --try with a Bulbul recording in place of the microphone typed the Tamil sentence into a new TextEdit document
+- Not tried: the microphone, the 3 second pause, letting go of the keys, the 30 second limit, any app but TextEdit
+- Recordings over 30 seconds are not built
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

@@ -9,6 +9,30 @@ enum Dictate {
     var language: String?
   }
 
+  /// "Take this down". `listen` returns the recording, and `write` puts words at the cursor.
+  @MainActor static func tool(
+    hasPlace: @escaping @MainActor @Sendable () -> Bool,
+    question: @escaping @MainActor @Sendable () -> String?,
+    listen: @escaping @MainActor @Sendable () async throws -> Data,
+    clip: @escaping @MainActor @Sendable (Data) async throws -> Result,
+    write: @escaping @MainActor @Sendable (String) async throws -> Void,
+    announce: @escaping @MainActor @Sendable (String) async throws -> Void
+  ) -> Tool {
+    Tool(
+      name: "take_dictation",
+      help: "listens to the person and types their words, in their own language, where the cursor is. Use it when they say take this down, write what I say or dictate, and never type for that. value is empty. It waits for them to speak.",
+      confirm: { _ in question() },
+      run: { _, _ in
+        guard hasPlace() else { throw Sarvam.Failure("Click where you want the words, then ask me again.") }
+        let result = try await clip(try await listen())
+        guard !result.text.isEmpty else { throw Sarvam.Failure("I did not hear any words, so I typed nothing.") }
+        guard !Model.isStop(result.text) else { throw Sarvam.Failure("Stopped. I typed nothing.") }
+        try await write(result.text)
+        if !result.cleaned { try await announce("I typed it as I heard it. I could not clean it up.") }
+        return "Typed what was said."
+      })
+  }
+
   /// The path has no slash at its end: with one, the docs say the request is sent on without encryption.
   static func request(_ wav: Data, key: String) -> URLRequest {
     var request = Sarvam.request("/v2/dictate", key: key)

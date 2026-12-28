@@ -24,6 +24,12 @@ final class Video {
     NSWorkspace.shared.runningApplications.contains { $0.localizedName == "DaVinci Resolve" || $0.localizedName == "Resolve" }
   }
 
+  /// Resolve can be scripted now, with or without a project open.
+  nonisolated static func answers(_ bridge: Bridge) async -> Bool {
+    do { _ = try await bridge.call("status", as: Status.self); return true }
+    catch { return (error as? Sarvam.Failure)?.errorDescription == "No project is open in Resolve." }
+  }
+
   /// The tools that can work now, and what the model should know.
   func world(importable: [String: URL]) async -> (tools: [Tool], state: String) {
     guard Video.running else { return ([], "DaVinci Resolve is not running.") }

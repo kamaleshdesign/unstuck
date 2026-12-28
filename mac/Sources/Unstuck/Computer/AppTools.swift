@@ -2,6 +2,23 @@ import AppKit
 
 /// Opening apps, and File > New in them.
 enum AppTools {
+  /// Resolve takes a while after opening before it can be scripted. One that is running already answers at once.
+  @MainActor private static func scriptable() async throws {
+    let bridge = Bridge()
+    defer { bridge.end() }
+    try await until({ await Video.answers(bridge) }, wait: { try await Task.sleep(for: $0) })
+  }
+
+  /// Asks every second, for up to 40 seconds.
+  @MainActor static func until(_ ready: () async -> Bool, wait: (Duration) async throws -> Void) async throws {
+    for _ in 0..<40 {
+      if await ready() { return }
+      try Task.checkCancellation()
+      try await wait(.seconds(1))
+    }
+    _ = await ready()
+  }
+
   @MainActor static func open(_ apps: [String: URL], progress: @escaping @MainActor @Sendable (String) -> Void) -> Tool {
     Tool(name: "open_app", help: "value is one app name from APPS, never empty. flag is true only when the person asks for a new file, note, document or window, else false.") { value, flag in
       guard let value, let name = Apps.match(value, in: Array(apps.keys)) else {
@@ -13,15 +30,14 @@ enum AppTools {
       // Chess keeps its board. "Play a game" is not a request to throw it away.
       // A new Figma window is its home screen, with every project name on it, and the plugin draws in the open file.
       if flag != true || name == "Chess" || name == "Figma" {
-        // Resolve takes a while before it can be scripted.
-        if name.contains("DaVinci") { try await Task.sleep(for: .seconds(15)) }
+        if name.contains("DaVinci") { try await scriptable() }
         // Chess brings back its board before it takes a press.
         if name == "Chess" { try await Task.sleep(for: .seconds(3)) }
         return "Opened \(name)."
       }
       // The model sometimes asks for a new file when the person only said "open".
       if name.contains("DaVinci") {
-        try await Task.sleep(for: .seconds(15))
+        try await scriptable()
         return "Opened \(name). Unstuck does not make new files in it."
       }
       guard Menus.canMakeNew(in: name) else { throw Sarvam.Failure("I opened \(name) but cannot make a new file in it yet.") }

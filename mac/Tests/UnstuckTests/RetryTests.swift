@@ -85,3 +85,17 @@ func aRefusalIsNeverTriedAgain(status: Int) async {
   // Stop, yes and no are whole sentences.
   for words in ["Stop", "yes", "Yeah, sure", "No."] { #expect(Model.pause(after: words) == .milliseconds(1500), "\(words)") }
 }
+
+@Test @MainActor func goesOnAsSoonAsResolveAnswers() async throws {
+  var asked = 0, waited: [Duration] = []
+  try await AppTools.until({ asked += 1; return asked == 3 }, wait: { waited.append($0) })
+  #expect(asked == 3 && waited == [.seconds(1), .seconds(1)])
+
+  asked = 0; waited = []
+  try await AppTools.until({ asked += 1; return true }, wait: { waited.append($0) })
+  #expect(asked == 1 && waited.isEmpty)
+
+  asked = 0; waited = []
+  try await AppTools.until({ asked += 1; return false }, wait: { waited.append($0) })
+  #expect(asked == 41 && waited.count == 40)
+}

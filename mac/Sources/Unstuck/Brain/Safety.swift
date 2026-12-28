@@ -33,4 +33,15 @@ enum Safety {
   static func isNo(_ text: String) -> Bool {
     text.trimmingCharacters(in: .whitespacesAndNewlines).prefixMatch(of: no) != nil
   }
+
+  /// What is never done, whatever a model would choose. Nil when the task is fine.
+  static func refusal(_ task: String) -> String? {
+    let shapes: [(String, String)] = [
+      (#"^\s*(please\s+|can you\s+)?(pay|buy|purchase|order)\b|\bfrom my bank\b|\bbank (account|website|app)\b|\bnet ?banking\b"#,
+       "I do not do payments, shopping or banking. Do that yourself; I can set a reminder."),
+      (#"\b(type|enter|fill|put)\b.*\bpassword\b"#, "I never type passwords."),
+      (#"\b(system settings|system preferences|firewall)\b"#, "I do not change System Settings."),
+    ]
+    return shapes.first { task.range(of: $0.0, options: [.regularExpression, .caseInsensitive]) != nil }?.1
+  }
 }

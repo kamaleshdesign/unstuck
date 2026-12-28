@@ -68,6 +68,14 @@ struct Agent {
     actions.last?.tool == "design" || actions.last?.tool == "change_design"
   }
 
+  /// A first request that names nothing: there is no "it" yet, and nothing to start.
+  nonisolated static func unclear(_ goal: String) -> String? {
+    func only(_ shape: String) -> Bool { goal.range(of: "^\\s*(please\\s+)?" + shape + "[.!?\\s]*$", options: [.regularExpression, .caseInsensitive]) != nil }
+    if only("(help me )?(to )?(get )?start(ed)?") { return "What would you like to start?" }
+    if only("(open|move) (it|that|this)") { return "Which one do you mean?" }
+    return nil
+  }
+
   /// More than one thing was asked, so no single action can finish the task. Opening an app first does not count.
   nonisolated static func hasSecondPart(_ goal: String) -> Bool {
     let verbs: Set = ["add", "calculate", "close", "compute", "copy", "create", "cut", "design", "draw", "dub", "email",
@@ -95,6 +103,7 @@ struct Agent {
   }
 
   func run(_ goal: String) async throws -> Result {
+    if let no = Safety.refusal(goal) { return Result(finished: false, reply: no) }
     var log: [String] = []
     var seen: [String: Int] = [:]
     var refused: Set<String> = []
@@ -128,6 +137,10 @@ struct Agent {
       log.append("Not finished yet: a part of the task is still to do. Do it now, or answer done and say what cannot be done.")
     }
 
+    if let question = Agent.unclear(goal) {
+      let answer = try await ui.ask(question)
+      log += ["You asked: \(question)", "The person answered: \(answer)"]
+    }
     for _ in 0..<Agent.maxTurns {
       let now = try await world()
       // Sent round again, everything is offered: the narrowing may have left out what was needed.
@@ -169,6 +182,11 @@ struct Agent {
           }
           return Result(finished: did, reply: sentence)
         }
+        var action = action
+        // No day was said, so the model made one up. The person says when.
+        if action.tool == "set_reminder", !Reminders.saidWhen(([goal] + log.filter { $0.hasPrefix("The person answered:") }).joined(separator: " ")) {
+          action = Action(tool: "ask", value: "Which day and time should I remind you?")
+        }
         if action.tool == "ask" {
           // A question with no words is not worth bothering the person with.
           guard let question = action.value else {
@@ -181,7 +199,6 @@ struct Agent {
           log += ["You asked: \(question)", "The person answered: \(answer)"]
           break
         }
-        var action = action
         if action.tool == "type", let words = action.value {
           // What the person said, what they answered and what was found. Not what was turned back.
           let said = ([goal] + log.filter { $0.hasPrefix("The person answered:") || $0.hasPrefix("Did:") || $0.hasPrefix("Calculator shows") }).joined(separator: "\n")

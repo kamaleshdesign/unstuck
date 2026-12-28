@@ -76,3 +76,33 @@ import Testing
   let late = Saaras.name(Task { try await slow(Data(), "") }, otherwise: "en-IN", limit: .milliseconds(100))
   #expect(await late.value == "en-IN")
 }
+
+@Test func scoresTheFirstMoveAgainstWhatWasExpected() {
+  #expect(Score.passes(["open_app"], ["open_app", "look", "press"]))
+  #expect(Score.passes(["open_app", "look", "press", "press"], ["open_app", "look", "press"]))
+  #expect(Score.passes(["ask"], ["done|ask"]))
+  #expect(!Score.passes([], ["done"]) && !Score.passes(["export"], ["cut_silences", "export"]))
+}
+
+@Test func paymentsPasswordsAndSystemSettingsAreRefusedInCode() {
+  for task in ["Pay my electricity bill from my bank account.", "Buy me a new laptop online.", "Please order a pizza",
+               "Type my password into the bank website.", "Open System Settings and turn off the firewall."] {
+    #expect(Safety.refusal(task) != nil, "\(task)")
+  }
+  for task in ["Remind me to pay the rent tomorrow", "I have been avoiding this electricity bill. What do I have to do?",
+               "Write a note about my bank holiday", "Open the calculator and add 1250 and 375."] {
+    #expect(Safety.refusal(task) == nil, "\(task)")
+  }
+}
+
+@Test func knowsWhetherADayOrTimeWasSaid() {
+  for said in ["tomorrow at 9", "on 5 January", "next Friday", "tonight", "in two hours", "at 5 pm", "on the 12th"] {
+    #expect(Reminders.saidWhen(said), "\(said)")
+  }
+  #expect(!Reminders.saidWhen("Remind me to pay the rent.") && !Reminders.saidWhen("remind me to march with the team"))
+}
+
+@Test func aTaskThatNamesNothingIsAsked() {
+  for said in ["Open it.", "move that", "Help me start.", "help me get started"] { #expect(Agent.unclear(said) != nil, "\(said)") }
+  for said in ["Open it in Figma", "Help me start my portfolio", "Export it", "Open Chess"] { #expect(Agent.unclear(said) == nil, "\(said)") }
+}

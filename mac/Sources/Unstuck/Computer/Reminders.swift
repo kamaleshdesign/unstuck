@@ -17,6 +17,12 @@ enum Reminders {
     return (parts[0], date)
   }
 
+  /// The model picks a day when none was said.
+  static func saidWhen(_ words: String) -> Bool {
+    words.range(of: #"\b(today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|morning|afternoon|evening|night|noon|midnight|week|month|year|hours?|minutes?|days?|january|february|april|june|july|august|september|october|november|december|\d+(st|nd|rd|th)|\d{1,2}\s*(am|pm|a\.m|p\.m)|\d{1,2}:\d{2}|at \d{1,2}|march \d|\d march|may \d|\d may)\b|\d{1,4}[/-]\d{1,2}"#,
+                options: [.regularExpression, .caseInsensitive]) != nil
+  }
+
   /// "Tomorrow, 9 AM"
   static func spoken(_ date: Date, now: Date) -> String {
     let calendar = Calendar.current
@@ -33,7 +39,7 @@ enum Reminders {
   ) -> Tool {
     Tool(
       name: "set_reminder",
-      help: "value is the title, a vertical bar, then the day and time as YYYY-MM-DD HH:MM worked out from NOW, such as Call Ravi | 2026-12-29 09:00. Use 09:00 when only a day was said. When no day was said, ask for it first.",
+      help: "value is the title, a vertical bar, then the day and time as YYYY-MM-DD HH:MM worked out from NOW, such as Call Ravi | 2026-12-29 09:00. Use 09:00 when only a day was said. When no day was said, ask for it first. It needs no app: open nothing.",
       run: { value, _ in
         guard let made = read(value, now: now()) else { throw Sarvam.Failure("I need what to remind you of, and a day and time still to come.") }
         let when = spoken(made.date, now: now())

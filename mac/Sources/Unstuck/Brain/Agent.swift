@@ -139,6 +139,7 @@ struct Agent {
 
     if let question = Agent.unclear(goal) {
       let answer = try await ui.ask(question)
+      if Safety.isNo(answer) { return Result(finished: false, reply: "All right. Tell me when you want to start.") }
       log += ["You asked: \(question)", "The person answered: \(answer)"]
     }
     for _ in 0..<Agent.maxTurns {

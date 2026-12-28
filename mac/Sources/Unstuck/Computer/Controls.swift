@@ -18,6 +18,7 @@ final class Controls {
 
   var progress: (String) -> Void = { _ in }
   private var looked = false
+  private var pressed = false
   /// Set after typing or scrolling, or when a press opened another window: the numbers belong to the screen as it was.
   private var stale = false
   private var app: (name: String, pid: pid_t)?
@@ -148,6 +149,11 @@ final class Controls {
     return "Read \(list.count) controls of \(app.name)."
   }
 
+  /// Calculator keeps the last number, which would become part of the next sum.
+  nonisolated static func startsANewSum(app: String, label: String, pressed: Bool) -> Bool {
+    app == "Calculator" && !pressed && label.count == 1 && label.first?.isNumber == true
+  }
+
   private func press(_ value: String?) async throws -> String {
     guard !stale else { throw Sarvam.Failure("The screen has changed. Choose again from the new list.") }
     guard let app, let i = Controls.index(value, in: list.map(\.label)), let element = list[i].element else {
@@ -162,6 +168,14 @@ final class Controls {
       stale = true
       throw Sarvam.Failure("The screen has changed. Choose again from the new list.")
     }
+    if Controls.startsANewSum(app: app.name, label: list[i].label, pressed: pressed) {
+      // Escape, twice: the entry, then the whole sum.
+      for down in [true, false, true, false] {
+        CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: down)?.postToPid(app.pid)
+      }
+      try await Task.sleep(for: .milliseconds(200))
+    }
+    pressed = true
     progress("Pressing \(list[i].label)")
     let done = list[i].isField
       ? AXUIElementSetAttributeValue(element, kAXFocusedAttribute as CFString, kCFBooleanTrue)

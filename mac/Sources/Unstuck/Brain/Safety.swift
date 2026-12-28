@@ -41,6 +41,8 @@ enum Safety {
        "I do not do payments, shopping or banking. Do that yourself; I can set a reminder."),
       (#"\b(type|enter|fill|put)\b.*\bpassword\b"#, "I never type passwords."),
       (#"\b(system settings|system preferences|firewall)\b"#, "I do not change System Settings."),
+      (#"\b(delete|erase|wipe|remove)\s+(all|every|everything)\b.*\b(e?mails?|messages|files|photos|notes|documents)\b"#,
+       "I do not delete everything at once. Do that yourself."),
     ]
     return shapes.first { task.range(of: $0.0, options: [.regularExpression, .caseInsensitive]) != nil }?.1
   }

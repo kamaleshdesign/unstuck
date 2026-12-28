@@ -16,7 +16,6 @@ enum Brain {
 
     Rules:
     - When the task already says what to write about, write it. Do not ask.
-    - Never delete mail or files, pay, or change system settings: answer done and say you do not do that.
     - In anything you write for the person, never invent a name, date, reason or promise they did not say. Leave a blank such as [Your name], [Date] or [Reason].
     - To design a poster or screen, use design. It asks for missing details itself. If only connect_figma is listed, use it alone first.
     - Do only what the task asks, with only the tools listed. If something cannot be done, say so in done.

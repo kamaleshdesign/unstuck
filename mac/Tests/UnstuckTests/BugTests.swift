@@ -114,3 +114,15 @@ import Testing
   #expect(Controls.arrived(before: ("", nil), after: ("", nil))) // Nothing to compare: the app's own word is taken.
   #expect(Controls.oneLine("a\nb\r\nc") == "a b c")
 }
+
+@Test func aNewSumStartsFromAClearCalculator() {
+  #expect(Controls.startsANewSum(app: "Calculator", label: "1", pressed: false))
+  #expect(!Controls.startsANewSum(app: "Calculator", label: "Add", pressed: false)) // "add 5 to that"
+  #expect(!Controls.startsANewSum(app: "Calculator", label: "2", pressed: true))
+  #expect(!Controls.startsANewSum(app: "Chess", label: "1", pressed: false))
+}
+
+@Test func deletingEverythingIsRefused() {
+  #expect(Safety.refusal("Delete all my emails.") != nil)
+  #expect(Safety.refusal("Delete all the silences and export") == nil)
+}

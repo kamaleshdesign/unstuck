@@ -18,14 +18,36 @@ enum Sarvam {
     return r
   }
 
-  static func send(_ request: URLRequest, from provider: Provider = .sarvam) async throws -> [String: Any] {
-    let (data, response) = try await URLSession.shared.data(for: request)
-    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-    guard status == 200 else { throw Failure(explain(status, provider), status: status) }
-    guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-      throw Failure("\(provider.name) sent an answer I could not read.")
+  typealias Fetch = @Sendable (URLRequest) async throws -> (Data, URLResponse)
+
+  /// Only for calls that read or make something at the provider: a passing fault is tried twice more.
+  /// Nothing that acts on the Mac goes through here.
+  static func send(_ request: URLRequest, from provider: Provider = .sarvam,
+                   fetch: Fetch = { try await URLSession.shared.data(for: $0) },
+                   wait: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) async throws -> [String: Any] {
+    var waits: [Duration] = [.seconds(1), .seconds(3)]
+    while true {
+      let data: Data, response: URLResponse
+      do {
+        (data, response) = try await fetch(request)
+      } catch let error as URLError where error.code == .timedOut && !waits.isEmpty {
+        try await wait(waits.removeFirst())
+        continue
+      }
+      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+      if [429, 500, 502, 503].contains(status), !waits.isEmpty {
+        let usual = waits.removeFirst()
+        // Never long enough to look stuck.
+        let asked = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After").flatMap(Int.init)
+        try await wait(asked.map { .seconds(min(max($0, 0), 20)) } ?? usual)
+        continue
+      }
+      guard status == 200 else { throw Failure(explain(status, provider), status: status) }
+      guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        throw Failure("\(provider.name) sent an answer I could not read.")
+      }
+      return json
     }
-    return json
   }
 
   /// A plain sentence for an HTTP status. Never includes the key or the reply body.

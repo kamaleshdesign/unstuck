@@ -71,6 +71,11 @@ final class Model: AgentUI {
     }
   }
 
+  /// The model likes to add captions by itself.
+  nonisolated static func asksForCaptions(_ words: String) -> Bool {
+    words.range(of: #"\b(captions?|captioned|captioning|subtitles?|subtitled|(words|text) on (the )?screen)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+  }
+
   @ObservationIgnored var showBar: (_ typing: Bool) -> Void = { _ in }
   @ObservationIgnored var hideBar: () -> Void = {}
   @ObservationIgnored var showSettings: () -> Void = {}
@@ -582,7 +587,9 @@ final class Model: AgentUI {
         let figma = await canvas.world(words: { self?.said ?? text }, ai: ai)
         let screen = controls.world()
         // The model likes to export by itself. It is only offered when the person spoke of it.
-        let video = resolve.tools.filter { $0.name != "export" || Model.asksToExport(self?.said ?? text) }
+        let video = resolve.tools.filter {
+          ($0.name != "export" || Model.asksToExport(self?.said ?? text)) && ($0.name != "add_captions" || Model.asksForCaptions(self?.said ?? text))
+        }
         // Dictate is Sarvam's, and needs its key.
         let dictation = prism ? [Dictate.tool(
           hasPlace: { controls.hasTypingPlace }, question: { controls.questionBeforeDictating() },

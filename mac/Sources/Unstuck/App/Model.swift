@@ -440,6 +440,7 @@ final class Model: AgentUI {
     let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return }
     typed = ""
+    if answering == nil { woken = false }
     if answering != nil { return reply(text) }
     set(.thinking, text)
     language = Language.english
@@ -461,6 +462,11 @@ final class Model: AgentUI {
     set(.thinking, text)
     steps = []
     said = text
+    let prism = ai.provider == .sarvam
+    let verdict = prism ? await Judge.ask(task: text, done: [], key: ai.key) : nil
+    try Task.checkCancellation()
+    // Only after "Hey Unstuck": someone who pressed the keys or typed meant it.
+    if woken && Judge.isChatter(verdict) { return close() }
     let apps = Apps.installed(), files = Video.files(for: text)
     let openApp = AppTools.open(apps) { [weak self] in self?.status($0) }
     video.progress = { [weak self] in self?.status($0) }
@@ -477,7 +483,7 @@ final class Model: AgentUI {
     // New for every task, so nothing on the screen is read unless this task asks to.
     let controls = Controls()
     controls.progress = { [weak self] in self?.status($0) }
-    let agent = Agent(
+    var agent = Agent(
       ui: self,
       world: { [video, canvas, weak self] in
         let resolve = await video.world(importable: files)
@@ -500,6 +506,8 @@ final class Model: AgentUI {
         log.notice("actions: \(move.actions.map(\.tool).joined(separator: ", "), privacy: .public)")
         return move
       })
+    if let verdict, verdict.kindChance >= 0.7 { agent.kind = verdict.kind }
+    if prism { agent.judge = { goal, done in await Judge.ask(task: goal, done: done, key: ai.key) } }
     let result = try await agent.run(text)
     try Task.checkCancellation()
     log.notice("task ended, finished: \(result.finished)")

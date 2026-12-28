@@ -96,7 +96,7 @@ final class Controls {
       },
       run: { [unowned self] value, _ in try await press(value) }))
     tools.append(Tool(
-      name: "type", help: "value is the words to type where the cursor is: the person's own words, or what they asked you to write, such as a poem. To choose the place, press a text field first. It does not press Return or send anything. Give the whole text in one go.",
+      name: "type", help: "value is the words to type where the cursor is: the person's own words, or what they asked you to write, such as a poem, or an answer worked out earlier. This is the only way to put words in: never use Copy or Paste. A new document already has the cursor in it. To choose another place, press a text field first. It does not press Return or send anything. Give the whole text in one go.",
       confirm: { [unowned self] _ in questionBeforeTyping(in: app.name) },
       run: { [unowned self] value, _ in try await write(value) }))
     tools.append(Tool(name: "scroll", help: "value is up or down. Scrolls the window in front.") { [unowned self] value, _ in

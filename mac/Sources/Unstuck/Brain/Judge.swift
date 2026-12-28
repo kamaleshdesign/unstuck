@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Asks Sarvam Prism what kind of task this is, and whether every part of it is done.
 /// Prism only answers questions. It never gives permission: yes and no stay in Safety.
@@ -20,6 +21,45 @@ enum Judge {
     "reminder": "Set a reminder or a calendar event",
     "not_a_task": "Talk that asks for nothing to be done, such as chat between other people",
   ]
+
+  /// The tools each kind of task needs, besides opening an app. Kinds with no tool yet are not listed.
+  private static let groups: [String: Set<String>] = [
+    "apps": ["look", "press", "type", "scroll"],
+    "video": ["import_video", "cut_silences", "make_vertical", "add_captions", "export"],
+    "design": ["connect_figma", "design", "change_design"],
+  ]
+
+  /// Fewer tools, fewer wrong picks. All stay when none of the kind's own can be used.
+  static func narrow(_ tools: [Tool], to kind: String?) -> [Tool] {
+    guard let group = kind.flatMap({ groups[$0] }), tools.contains(where: { group.contains($0.name) }) else { return tools }
+    return tools.filter { group.contains($0.name) || $0.name == "open_app" }
+  }
+
+  /// Sure enough that nothing was asked, so the bar closes without a fuss.
+  static func isChatter(_ verdict: Verdict?) -> Bool {
+    verdict?.kind == "not_a_task" && (verdict?.kindChance ?? 0) >= 0.8
+  }
+
+  /// The verdict, or nil when Prism fails or takes over 2 seconds. The task goes on without it.
+  static func ask(task: String, done: [String], key: String) async -> Verdict? {
+    let answer = await within(.seconds(2)) { try await verdict(task: task, done: done, key: key) }
+    if let answer {
+      log.notice("Prism: \(answer.kind, privacy: .public) \(answer.kindChance, format: .fixed(precision: 2)), finished \(answer.finished, format: .fixed(precision: 2))")
+    } else {
+      log.notice("Prism gave no answer")
+    }
+    return answer
+  }
+
+  static func within<T: Sendable>(_ limit: Duration, _ work: @escaping @Sendable () async throws -> T) async -> T? {
+    await withTaskGroup(of: T?.self) { group in
+      group.addTask { try? await work() }
+      group.addTask { try? await Task.sleep(for: limit); return nil }
+      let first = await group.next() ?? nil
+      group.cancelAll()
+      return first
+    }
+  }
 
   static func body(task: String, done: [String]) -> [String: Any] {
     ["model": "sarvam-prism",

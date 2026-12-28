@@ -123,7 +123,7 @@ enum Check {
     guard let ai = savedAI() else { return false }
     let practice = ["TextEdit", "Calculator", "Notes", "Chess"]
     let apps = Apps.installed().filter { practice.contains($0.key) }, controls = Controls()
-    let agent = Agent(
+    var agent = Agent(
       ui: Console(),
       world: {
         let inPractice = { @MainActor in practice.contains(NSWorkspace.shared.frontmostApplication?.localizedName ?? "") }
@@ -147,8 +147,23 @@ enum Check {
         print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "")" })")
         return move
       })
+    await judged(&agent, goal, ai)
     do { let result = try await agent.run(goal); print("\(result.finished ? "Done" : "Not finished"): \(result.reply)"); return true }
     catch { print("Failed: \(error.localizedDescription)"); return false }
+  }
+
+  /// Prism, as the app uses it, with its answers printed.
+  private static func judged(_ agent: inout Agent, _ goal: String, _ ai: AI) async {
+    guard ai.provider == .sarvam else { return }
+    if let first = await Judge.ask(task: goal, done: [], key: ai.key) {
+      print("Prism: \(first.kind) \(first.kindChance)")
+      if first.kindChance >= 0.7 { agent.kind = first.kind }
+    }
+    agent.judge = { goal, done in
+      let verdict = await Judge.ask(task: goal, done: done, key: ai.key)
+      print("Prism: finished \(verdict.map { String($0.finished) } ?? "no answer")")
+      return verdict
+    }
   }
 
   /// Runs a whole task without the microphone, answering no to every question.
@@ -162,7 +177,7 @@ enum Check {
     video.progress = { print("... \($0)") }
     let files = Video.files(for: goal), apps = Apps.installed()
     let console = Console()
-    let agent = Agent(
+    var agent = Agent(
       ui: console,
       world: {
         let resolve = await video.world(importable: files)
@@ -174,6 +189,7 @@ enum Check {
         print("Actions: \(move.actions.map { "\($0.tool) \($0.value ?? "") \($0.flag.map(String.init) ?? "")" })")
         return move
       })
+    await judged(&agent, goal, ai)
     let start = Date()
     defer { video.stop() }
     do {

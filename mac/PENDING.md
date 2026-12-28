@@ -19,6 +19,12 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - The same words are not typed twice into the same place (unit test only)
 - "Calculate 25 times 4, then write it in TextEdit", typed into --try on 28 Dec: finished once, typing 100 three times before the fix above. The next run, with another app coming to the front, did not finish. The model cannot read the sum (bug 13) and sometimes works it out again
 
+## Prism (connected 28 Dec, not yet said by voice, so not in the README)
+- Judges a task done or not before an early end, after typing and before "done". Narrows the tools. Closes the bar on chatter after "Hey Unstuck"
+- --try: "25 times 4 plus 68" finished once, and "25 times 4, then write it in TextEdit" twice in a row after the last change. Two runs before that change failed
+- Chatter has only been tried with --prism: "No no, I told him we will eat after the movie" scored 0.60, under the 0.8 it needs to close the bar
+- Narrowing for video and design has not run for real
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

@@ -41,6 +41,10 @@ struct Agent {
   /// The tools that can work right now, and a description of the present state.
   var world: () async throws -> (tools: [Tool], state: String)
   var decide: (_ goal: String, _ log: [String], _ state: String, _ tools: [Tool]) async throws -> Move
+  /// The kind of task, when Prism is sure of it.
+  var kind: String? = nil
+  /// Prism's view of whether every part is done. Nil, or no answer, leaves the rules below to decide.
+  var judge: (@MainActor (_ goal: String, _ done: [String]) async -> Judge.Verdict?)? = nil
 
   /// "Open the calculator", with nothing else asked for.
   nonisolated static func onlyOpens(_ goal: String) -> Bool {
@@ -94,6 +98,7 @@ struct Agent {
     var refused: Set<String> = []
     var opened: Set<String> = []
     var lost = false
+    var extraRound = false // Prism has sent the task round once more. It does so only once.
     var did = false
     var typed: Set<String> = [] // Words already put where the cursor is now.
     var front: String? // The last app opened.
@@ -106,9 +111,23 @@ struct Agent {
       if seen[key]! > 3 { throw Sarvam.Failure("I kept trying the same thing and it did not work. Try saying the task another way.") }
     }
 
+    /// Only what was done and said counts as done, never what failed.
+    func chanceDone() async throws -> Double? {
+      let facts = log.filter { $0.hasPrefix("Did: ") || $0.hasPrefix("You asked") || $0.hasPrefix("The person answered") }
+      let verdict = await judge?(goal, facts)
+      try Task.checkCancellation()
+      return verdict?.finished
+    }
+    func goRoundAgain() {
+      extraRound = true
+      log.append("Not finished yet: a part of the task is still to do. Do it now, or answer done and say what cannot be done.")
+    }
+
     for _ in 0..<Agent.maxTurns {
       let now = try await world()
-      let move = try await decide(goal, Array(log.suffix(40)), now.state, now.tools)
+      // Sent round again, everything is offered: the narrowing may have left out what was needed.
+      let tools = extraRound ? now.tools : Judge.narrow(now.tools, to: kind)
+      let move = try await decide(goal, Array(log.suffix(40)), now.state, tools)
       try Task.checkCancellation()
       if !move.steps.isEmpty { ui.steps(Array(move.steps.prefix(4))) }
       if move.actions.isEmpty { try repeated("nothing"); continue }
@@ -137,7 +156,13 @@ struct Agent {
         }
         if action.tool == "done" {
           if !missed.isEmpty { return unfinished() }
-          return Result(finished: did, reply: action.value ?? (did ? "All done." : "I did not do anything for that."))
+          let sentence = action.value ?? (did ? "All done." : "I did not do anything for that.")
+          if did, let chance = try await chanceDone(), chance < 0.4 {
+            if extraRound { return Result(finished: false, reply: "I am not sure every part is done. \(sentence)") }
+            goRoundAgain()
+            break
+          }
+          return Result(finished: did, reply: sentence)
         }
         if action.tool == "ask" {
           // A question with no words is not worth bothering the person with.
@@ -151,7 +176,7 @@ struct Agent {
           log += ["You asked: \(question)", "The person answered: \(answer)"]
           break
         }
-        guard let tool = now.tools.first(where: { $0.name == action.tool }) else {
+        guard let tool = tools.first(where: { $0.name == action.tool }) else {
           try repeated("missing|\(action.tool)")
           log.append("Failed: \(action.tool) cannot be used right now")
           missed[action.tool] = "Something it needed cannot be used right now."
@@ -194,14 +219,26 @@ struct Agent {
           break
         }
       }
-      // Ending early drops whatever else was asked, so only a task of one part may.
-      let onlyPart = succeeded == move.actions.count && missed.isEmpty && !Agent.hasSecondPart(goal)
-      // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
-      if onlyPart, Agent.finishesASum(move.actions) { return Result(finished: true, reply: "Done. The answer is on the screen.") }
-      // The same for a poem or a letter: once its lines are typed, there is nothing left to find out.
-      if onlyPart, Agent.finishesAPiece(move.actions) { return Result(finished: true, reply: "Done. It is written on the screen.") }
-      // A design is finished once it is drawn and checked. Asked again, the model keeps restyling it.
-      if onlyPart, Agent.finishesADesign(move.actions) { return Result(finished: true, reply: "Done. The design is in Figma, ready to edit.") }
+      // Some actions usually end a task, so another turn is not spent finding that out.
+      guard succeeded == move.actions.count, missed.isEmpty else { continue }
+      let usual: String? =
+        // A sum ends at Equals. The model cannot read the answer, and would work it out all over again.
+        Agent.finishesASum(move.actions) ? "Done. The answer is on the screen."
+        // The same for a poem or a letter: once its lines are typed, there is nothing left to find out.
+        : Agent.finishesAPiece(move.actions) ? "Done. It is written on the screen."
+        // A design is finished once it is drawn and checked. Asked again, the model keeps restyling it.
+        : Agent.finishesADesign(move.actions) ? "Done. The design is in Figma, ready to edit." : nil
+      // Typed words often finish a task too, but only Prism can tell.
+      guard let ending = usual ?? (move.actions.last?.tool == "type" ? "Done. It is written on the screen." : nil) else { continue }
+      let chance = try await chanceDone()
+      if let chance, chance >= 0.7 { return Result(finished: true, reply: ending) }
+      if usual == nil { continue }
+      if let chance, chance < 0.4, !extraRound { goRoundAgain(); continue }
+      // Ending early drops whatever else was asked, so without a sure yes only a task of one part may.
+      if !Agent.hasSecondPart(goal) {
+        if let chance, chance < 0.4 { return Result(finished: false, reply: "I am not sure every part is done.") }
+        return Result(finished: true, reply: ending)
+      }
     }
     throw Sarvam.Failure("This took more steps than I allow in one go. Try a smaller piece of it.")
   }

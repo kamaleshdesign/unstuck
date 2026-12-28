@@ -504,8 +504,25 @@ final class Model: AgentUI {
   private func say(_ sentence: String) async throws {
     guard let ai else { return }
     set(.speaking, sentence)
-    if ai.provider == .sarvam { try await bulbul.speak(sentence, in: language, key: ai.key) } else { try await macVoice.speak(sentence) }
+    if ai.provider == .sarvam {
+      try await Model.voice({ try await bulbul.speak(sentence, in: language, key: ai.key) }, else: { try await macVoice.speak(sentence) })
+    } else {
+      try await Model.voice({ try await macVoice.speak(sentence) }, else: {})
+    }
     try Task.checkCancellation()
+  }
+
+  /// A sentence that cannot be spoken stays on the screen and the task goes on. Only stopping throws.
+  static func voice(_ first: () async throws -> Void, else second: () async throws -> Void) async throws {
+    do { return try await first() } catch {
+      if error is CancellationError { throw error }
+      try Task.checkCancellation()
+      log.error("could not speak: \(error.localizedDescription, privacy: .public)")
+    }
+    do { try await second() } catch {
+      if error is CancellationError { throw error }
+      try Task.checkCancellation()
+    }
   }
 
   private func hush() {
@@ -536,13 +553,12 @@ final class Model: AgentUI {
         answering = (id, waiting)
         hotkeys.register(.confirm, .confirm)
         answerTask = Task {
-          do {
-            try await say(question)
-            if answering?.id == id && phase != .listening {
-              startListening(.answer)
-              sendOnPause()
-            }
-          } catch {}
+          // Fails only when the question was answered or stopped meanwhile. Then there is nothing to listen for.
+          guard (try? await say(question)) != nil else { return }
+          if answering?.id == id && phase != .listening {
+            startListening(.answer)
+            sendOnPause()
+          }
         }
       }
     } onCancel: {

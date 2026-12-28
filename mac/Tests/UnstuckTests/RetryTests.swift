@@ -53,3 +53,21 @@ func aRefusalIsNeverTriedAgain(status: Int) async {
   await #expect(throws: Sarvam.Failure.self) { _ = try await server.send() }
   #expect(server.calls == 1)
 }
+
+@Test @MainActor func aVoiceThatFailsDoesNotFailTheTask() async throws {
+  var said: [String] = []
+  try await Model.voice({ throw Sarvam.Failure("Bulbul sent no sound.") }, else: { said.append("mac") })
+  #expect(said == ["mac"])
+  // Even with no voice at all the task goes on: the words stay on the screen.
+  try await Model.voice({ throw URLError(.notConnectedToInternet) }, else: { throw Sarvam.Failure("no") })
+  try await Model.voice({ said.append("bulbul") }, else: { said.append("never") })
+  #expect(said == ["mac", "bulbul"])
+}
+
+@Test @MainActor func stoppingStillStopsTheVoice() async {
+  var fellBack = false
+  await #expect(throws: CancellationError.self) {
+    try await Model.voice({ throw CancellationError() }, else: { fellBack = true })
+  }
+  #expect(!fellBack)
+}

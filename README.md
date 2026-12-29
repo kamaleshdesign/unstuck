@@ -6,7 +6,7 @@ Say the task you keep avoiding. Unstuck starts it with you, by voice.
 
 **Available for Mac now. Windows and Android versions are planned for the future.**
 
-**[Watch the demo video](demos/product-demo.mp4)** (74 seconds: Tamil, Malayalam and Hindi)
+**[Watch the demo video](demos/submission-demo.mp4)** (2 and a half minutes: the problem, the solution and it working). A [74 second cut](demos/product-demo.mp4) shows Tamil, Malayalam and Hindi.
 
 Unstuck works in 10 Indian languages and English: speak in yours and it answers in the same language, while the screens stay in English.
 

@@ -248,7 +248,7 @@ struct Agent {
         do {
           told = try await tool.run(action.value, action.flag)
           log.append("Did: \(label). \(told)")
-          if ["take_dictation", "set_reminder", "read_document", "dub_video"].contains(action.tool) { once.insert(onceKey) }
+          if ["take_dictation", "set_reminder", "read_document", "dub_video", "talk_it_through"].contains(action.tool) { once.insert(onceKey) }
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
           // Another place to type: after a press, a new file or another app.
           if action.tool == "press" || (action.tool == "open_app" && (action.flag == true || action.value != front)) { typed = [] }
@@ -263,6 +263,7 @@ struct Agent {
           try Task.checkCancellation()
           let why = (error as? Sarvam.Failure)?.errorDescription
           // Asking again would only repeat it: no cursor, no words, or told to stop.
+          if action.tool == "talk_it_through" { return Result(finished: false, reply: why ?? "The talk did not work.") }
           if action.tool == "take_dictation" { return Result(finished: false, reply: why ?? "I could not take that down.") }
           missed[action.tool] = why ?? "One part did not work."
           log.append("Failed: \(label) (\(why ?? "it did not work"))")
@@ -277,6 +278,8 @@ struct Agent {
       }
       // What the document says is the answer.
       if ["read_document", "dub_video"].contains(move.actions.last?.tool ?? ""), !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
+      // "Talk it through with me and then ..." is still one talk; what follows is its step.
+      if move.actions.last?.tool == "talk_it_through" { return Result(finished: true, reply: told) }
       // Read once, for the reply and for anything still to be done with it.
       let sum = Agent.finishesASum(move.actions) ? answer?() : nil
       if let sum { log.append("Calculator shows \(sum).") }

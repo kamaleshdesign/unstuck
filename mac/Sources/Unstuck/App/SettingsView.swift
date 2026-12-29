@@ -8,6 +8,11 @@ struct SettingsView: View {
   @Bindable var model: Model
   let firstRun: Bool
   @State private var key = ""
+  @AppStorage("voiceAgentApp") private var voiceApp = ""
+  @AppStorage("voiceAgentOrg") private var voiceOrg = ""
+  @AppStorage("voiceAgentWorkspace") private var voiceWorkspace = ""
+  @State private var voiceKey = ""
+  @State private var voiceNote = ""
   @State private var keyNote = ""
   @State private var microphone = AVCaptureDevice.authorizationStatus(for: .audio)
   @State private var atLogin = SMAppService.mainApp.status == .enabled
@@ -118,6 +123,20 @@ struct SettingsView: View {
             }
           }
         }
+      }
+
+      section("Voice agent, for \"Talk it through with me\"") {
+        note("A two minute spoken chat with a Sarvam voice agent, which costs credits. Paste its ids from the Sarvam dashboard.")
+        TextField("App id", text: $voiceApp).textFieldStyle(.roundedBorder).accessibilityLabel("Voice agent app id")
+        TextField("Organisation id", text: $voiceOrg).textFieldStyle(.roundedBorder).accessibilityLabel("Sarvam organisation id")
+        TextField("Workspace id", text: $voiceWorkspace).textFieldStyle(.roundedBorder).accessibilityLabel("Sarvam workspace id")
+        HStack {
+          SecureField("Voice Agents API key, if it is not your Sarvam key", text: $voiceKey)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel("Voice Agents API key")
+          Button("Save key") { if Keychain.saveVoiceKey(voiceKey) { voiceKey = ""; voiceNote = "Key saved." } }
+        }
+        if !voiceNote.isEmpty { note(voiceNote) }
       }
 
       section("Start up") {

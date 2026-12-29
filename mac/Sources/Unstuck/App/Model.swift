@@ -104,6 +104,7 @@ final class Model: AgentUI {
     nonisolated let audio = Mutex(Data())
   }
   @ObservationIgnored private var taking: Taking?
+  @ObservationIgnored private var nextTask: String?
   private enum Source { case keys, wake, answer }
 
   @ObservationIgnored let hotkeys = Hotkeys()
@@ -567,8 +568,9 @@ final class Model: AgentUI {
     let prism = ai.provider == .sarvam
     let verdict = prism ? await Judge.ask(task: text, done: [], key: ai.key) : nil
     try Task.checkCancellation()
+    let talking = prism && TalkItThrough.mentioned(text)
     // Only after "Hey Unstuck": someone who pressed the keys or typed meant it.
-    if woken && Judge.isChatter(verdict) { return close() }
+    if woken && !talking && Judge.isChatter(verdict) { return close() }
     let apps = Apps.installed(), files = Video.files(for: text)
     // Looked for only when the task speaks of one. macOS may stop to ask about a folder, so not on the main thread.
     let aboutPaper = verdict?.kind == "document" || text.range(of: #"\b(bill|letter|document|notice|form|invoice|receipt|pdf)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
@@ -640,6 +642,18 @@ final class Model: AgentUI {
           }))
         }
         if prism, Dub.isAll(text), let booth = errands.last { return ([booth], "") }
+        if talking {
+          return ([TalkItThrough.tool(
+            talk: { [weak self] in
+              guard let self else { throw CancellationError() }
+              return try await talkItThrough(ai.key)
+            },
+            ask: { [weak self] question in
+              guard let self else { throw CancellationError() }
+              return try await ask(question)
+            },
+            start: { [weak self] in self?.nextTask = $0 })], "")
+        }
         return ([openApp] + errands + dictation + screen.tools + video + figma.tools,
                 resolve.state + "\n" + figma.state + "\n" + screen.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
@@ -666,6 +680,28 @@ final class Model: AgentUI {
     try await say(result.reply)
     set(.idle, result.reply)
     hideSoon()
+    // The step from the talk, which the person said yes to.
+    if let step = nextTask {
+      nextTask = nil
+      try await answer(step)
+    }
+  }
+
+  private func talkItThrough(_ sarvamKey: String) async throws -> String? {
+    guard let agent = TalkItThrough.Agent.saved() else { throw Sarvam.Failure("Add your voice agent in Settings first.") }
+    let key = await Task.detached { Keychain.readVoiceKey() }.value ?? sarvamKey
+    turn += 1
+    woken = false // Closes the wake listener, so the chat is not taken for a new task.
+    set(.listening, "Calling your coach")
+    showBar(false)
+    do {
+      let step = try await TalkItThrough.call(agent, key: key, microphone: microphone) { [weak self] in self?.line = $0 }
+      set(.thinking, "Done talking")
+      return step
+    } catch {
+      set(.thinking, "The talk ended early")
+      throw error
+    }
   }
 
   /// The steps as the task ended. An unfinished task never shows every step done.

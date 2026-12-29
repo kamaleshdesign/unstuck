@@ -91,6 +91,30 @@ enum Check {
     }
   }
 
+  /// `Unstuck --talk 8` calls the voice agent for that many seconds with no microphone, and prints what it says.
+  static func talk(_ seconds: String) async -> Bool {
+    guard let agent = TalkItThrough.Agent.saved() else { print("No voice agent is set in Settings."); return false }
+    guard let key = Keychain.readVoiceKey() ?? Keychain.readKey(.sarvam) else { print("No key is saved."); return false }
+    var kinds: [String: Int] = [:], bytes = 0
+    do {
+      let step = try await TalkItThrough.call(agent, key: key, microphone: nil, status: { _ in }, heard: { event in
+        switch event {
+        case .audio(let pcm): kinds["audio", default: 0] += 1; bytes += pcm.count
+        case .said(let role, let words): print("\(role): \(words)")
+        case .other(let type): kinds[type, default: 0] += 1
+        default: kinds["\(event)", default: 0] += 1
+        }
+      }, for: .seconds(Int(seconds) ?? 8))
+      print("Events: \(kinds)")
+      print(String(format: "Coach audio: %.1f s", Double(bytes) / 32_000))
+      print("Step: \(step ?? "none")")
+      return bytes > 0
+    } catch {
+      print(error.localizedDescription)
+      return false
+    }
+  }
+
   /// `Unstuck --dub clip.mp4` dubs an English clip into Hindi and saves it beside the clip. It costs ₹40 a minute.
   static func dub(_ path: String) async -> Bool {
     guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }

@@ -28,4 +28,31 @@ enum Keychain {
     q[kSecValueData as String] = Data(key.utf8)
     return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
   }
+
+  // MARK: The voice agent's key, which Sarvam gives out separately
+
+  private static var voice: [String: Any] { [
+    kSecClass as String: kSecClassGenericPassword,
+    kSecAttrService as String: "com.kamalesh.unstuck",
+    kSecAttrAccount as String: "voice-agents",
+  ] }
+
+  static func readVoiceKey() -> String? {
+    var q = voice
+    q[kSecReturnData as String] = true
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+
+  /// An empty string removes the key.
+  @discardableResult
+  static func saveVoiceKey(_ key: String) -> Bool {
+    SecItemDelete(voice as CFDictionary)
+    let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+    if key.isEmpty { return true }
+    var q = voice
+    q[kSecValueData as String] = Data(key.utf8)
+    return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
+  }
 }

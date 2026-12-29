@@ -134,7 +134,12 @@ struct SettingsView: View {
           SecureField("Voice Agents API key, if it is not your Sarvam key", text: $voiceKey)
             .textFieldStyle(.roundedBorder)
             .accessibilityLabel("Voice Agents API key")
-          Button("Save key") { if Keychain.saveVoiceKey(voiceKey) { voiceKey = ""; voiceNote = "Key saved." } }
+          Button("Save key") {
+            let characters = voiceKey.trimmingCharacters(in: .whitespacesAndNewlines).count
+            if Keychain.saveVoiceKey(voiceKey) { voiceKey = ""; voiceNote = "Key saved, \(characters) characters." }
+            else { voiceNote = "The key could not be saved." }
+          }
+          .disabled(voiceKey.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         if !voiceNote.isEmpty { note(voiceNote) }
       }

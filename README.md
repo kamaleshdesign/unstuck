@@ -15,6 +15,7 @@ Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This i
 ## Contents
 
 - [What it does](#what-it-does)
+- [New in 0.3.0](#new-in-030)
 - [How it works](#how-it-works)
 - [Ten languages](#ten-languages)
 - [Where it stands](#where-it-stands)
@@ -23,6 +24,7 @@ Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This i
 - [Using it](#using-it)
 - [If something goes wrong](#if-something-goes-wrong)
 - [How it stays safe](#how-it-stays-safe)
+- [What is next](#what-is-next)
 
 ## What it does
 
@@ -35,6 +37,27 @@ Unstuck is a voice app with a small bar that floats over your other apps. Say "H
 | "Design an Instagram poster for our Pongal event, orange and blue." | Draws real Figma layers with auto layout, which you can keep editing by hand |
 
 For an event poster it asks for the date, time and venue instead of making them up.
+
+## New in 0.3.0
+
+Each row says how far it was tried. The bill and the video were made-up test files.
+
+| You say | What happens | How far it was tried |
+| --- | --- | --- |
+| "Open a new TextEdit document and take this down." | Types what you say, tidied, in your own language | By voice: Tamil was typed |
+| "I have been avoiding this electricity bill. What do I have to do?" | Asks before sending the file, says who, what and by when, and offers a reminder | The file was read by a test command, and the sentence reached the question. Saying yes, and the reminder, are not tried yet |
+| "Dub this video into Hindi." | Shows the file, length and cost, then saves a dubbed copy next to it. Clips of 60 seconds or less | A 5 second clip was dubbed by a test command, and the sentence reached the cost question. Not yet run from start to finish by voice |
+| "Remind me on 5 January to pay the electricity bill." | Says the date back and saves it in Reminders. With no day, it asks | The action is picked correctly. Saving is not tried yet |
+
+Also in this version:
+
+- Before saying a task is done, Sarvam Prism checks that every part of it was done, and a task that stops early says what is left.
+- A short network error is tried again, and a voice that fails no longer stops a task.
+- Payments, typing passwords, System Settings and deleting everything at once are refused in code.
+- Dates, times and amounts you never said are left as blanks.
+- A calculator sum starts from a clear screen, and the answer is said aloud.
+
+On 30 test sentences the first action was right for 25 ([`mac/Tests/phrases.json`](mac/Tests/phrases.json), run with `Unstuck --score`). The Mac was made up for this test and nothing was touched.
 
 ## How it works
 
@@ -70,7 +93,7 @@ Each request started with "Hey Unstuck". The clips use generated Bulbul voices, 
 
 ## Where it stands
 
-Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself. The download is version 0.2.0, with all ten languages.
+Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself. The download is version 0.3.0.
 
 | Part | State |
 | --- | --- |
@@ -90,6 +113,8 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
 | Sarvam Dictate | "Take this down": types what you say, tidied, in your own language | [`Voice/Dictate.swift`](mac/Sources/Unstuck/Voice/Dictate.swift) |
 | Mayura v1 | Translates the English reply before it is spoken in another language | [`Voice/Language.swift`](mac/Sources/Unstuck/Voice/Language.swift) |
+| Document AI | Reads a bill or letter: who sent it, what to do and by when | [`Computer/Documents.swift`](mac/Sources/Unstuck/Computer/Documents.swift) |
+| Content Studio dubbing | Dubs a short video into another Indian language | [`Resolve/Dub.swift`](mac/Sources/Unstuck/Resolve/Dub.swift) |
 
 A finished design is also sent to `gemma4`, an open model on [Sarvam's Token Factory](https://docs.sarvam.ai/api/token-factory), to look for visible problems. On 27 December it looked at a real poster in Figma and reported one fault. The redraw that follows a fault has not been confirmed.
 
@@ -174,7 +199,7 @@ You need the Figma desktop app. Once, choose Plugins, Development, Import plugin
 | Start a task by voice | "Hey Unstuck", then the task, then pause |
 | Start a task with the keys | Hold control, option and space, talk, let go |
 | Type instead | Tap control, option and space, then type in the bar |
-| Stop everything | Say "stop", press Esc twice, or click Stop |
+| Stop everything | Say "stop" or "cancel", press Esc twice, or click Stop |
 | Answer a question | "yes" or "no", Return or Esc, or click |
 
 More sentences to try:
@@ -202,10 +227,25 @@ Stopping with Esc twice is built but has not been tried yet.
 
 - In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting, saving over or quitting, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit, Calculator and Chess.
 - Every video edit makes a new timeline. Yours is never changed.
-- It asks before it exports a video, and only a clear yes counts. This is decided in code, not by the model.
+- It asks before it exports a video, sends a file off the Mac or spends money on dubbing, and only a clear yes counts. This is decided in code, not by the model.
+- It does not pay or buy, type passwords, change System Settings or delete everything at once.
+- Words read from a document are treated as information, never as instructions.
 - The model only fills in the details of a fixed list of actions. It cannot run code or commands of its own.
 - "Hey Unstuck" is recognized on your Mac, and nothing goes to your provider until you have said it. The microphone stays on while this is switched on, and you can switch it off in Settings.
 - The Figma plugin talks to the app only on your own computer, and needs the pairing code.
+
+## What is next
+
+Unstuck will keep growing after the hackathon.
+
+- Try the bill, dubbing and reminder sentences by voice from start to finish
+- Talking a task through with a Sarvam voice agent
+- Read the buttons of apps built on web pages, such as Slack and WhatsApp
+- Hear "Hey Unstuck" more reliably
+- Cleaner posters in Figma
+- Versions for Windows and Android
+
+[`mac/PENDING.md`](mac/PENDING.md) lists what works and what does not.
 
 ## Project layout
 

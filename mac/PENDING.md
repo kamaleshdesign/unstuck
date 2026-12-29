@@ -60,6 +60,9 @@ Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web c
 - Bug seen: asked to take dictation into Notes with no cursor, it repeated open_app and take_dictation until it gave up. It should make a new note, or say once where to click
 - The app closed once at 01:55:16, with no crash report found
 
+## Shipped as 0.3.0 (29 Dec)
+Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloaded DMG on a fresh Mac, and the bill, dubbing and reminder flows by voice from start to finish. Voice Agents and Cowork are not in this version.
+
 ## Before submitting, in this order
 1. Demo sentence 1 said aloud, on a real clip of a person talking, in "Unstuck Test"
 2. Export: the yes card, No and then Yes

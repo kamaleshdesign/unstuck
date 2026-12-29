@@ -6,6 +6,8 @@ Today it opens apps and edits video in DaVinci Resolve: cut the silences and "um
 
 It also designs in Figma: real layers with auto layout that you can keep editing.
 
+It takes dictation in your own language, reads a bill or letter, dubs a short video and sets reminders. The [main README](../README.md#new-in-030) says how far each was tried.
+
 ## Ten Indian languages
 
 With Sarvam as the provider you can speak Tamil, Malayalam, Hindi, Telugu, Kannada, Punjabi, Bengali, Odia, Marathi or Gujarati, or English. Unstuck thinks in English, keeps its screens in English, and answers aloud in the language you spoke. The words appear in English letters while you talk. A yes or no question is safest answered with "yes" or "no" in English, or with Return or Esc.

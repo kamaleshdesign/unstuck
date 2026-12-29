@@ -107,22 +107,21 @@ struct SettingsView: View {
              : "Hold to talk, release to send. A quick tap lets you type. Press Esc twice to stop.")
       }
 
-      section("DaVinci Resolve") {
-        note("For video editing you need DaVinci Resolve Studio. In Resolve, open Preferences, System, General, set \"External scripting using\" to Local, then open a project.")
-      }
-
-      section("Figma") {
-        note("Once: in the Figma desktop app, choose Plugins, Development, Import plugin from manifest, and pick the file below. Then run Unstuck from that menu and type this code.")
-        HStack {
-          Text(model.pairingCode).font(.system(size: 18, weight: .semibold, design: .monospaced)).textSelection(.enabled)
-            .accessibilityLabel("Pairing code \(model.pairingCode.map(String.init).joined(separator: " "))")
-          Spacer()
-          Button("Show the plugin file") {
-            if let file = Bundle.main.url(forResource: "manifest", withExtension: "json", subdirectory: "figma-plugin") {
-              NSWorkspace.shared.activateFileViewerSelecting([file])
+      DisclosureGroup("Advanced") {
+        VStack(alignment: .leading, spacing: 8) {
+          note("Code for the Figma plugin")
+          HStack {
+            Text(model.pairingCode).font(.system(size: 18, weight: .semibold, design: .monospaced)).textSelection(.enabled)
+              .accessibilityLabel("Pairing code \(model.pairingCode.map(String.init).joined(separator: " "))")
+            Spacer()
+            Button("Show the plugin file") {
+              if let file = Bundle.main.url(forResource: "manifest", withExtension: "json", subdirectory: "figma-plugin") {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+              }
             }
           }
         }
+        .padding(.top, 8)
       }
 
       section("Voice agent, for \"Talk it through with me\"") {

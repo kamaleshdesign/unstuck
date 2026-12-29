@@ -126,3 +126,17 @@ import Testing
   #expect(Safety.refusal("Delete all my emails.") != nil)
   #expect(Safety.refusal("Delete all the silences and export") == nil)
 }
+
+@Test @MainActor func dictationWithNowhereToTypeSaysSoOnce() async throws {
+  final class Quiet: AgentUI {
+    func steps(_ steps: [Step]) {}
+    func status(_ text: String) {}
+    func ask(_ question: String) async throws -> String { "no" }
+  }
+  var runs = 0, turns = 0
+  let take = Tool(name: "take_dictation", help: "", run: { _, _ in runs += 1; throw Sarvam.Failure("Click where you want the words, then ask me again.") })
+  let agent = Agent(ui: Quiet(), world: { ([take], "") }, decide: { _, _, _, _ in turns += 1; return Move(steps: [], actions: [Action(tool: "take_dictation")]) })
+  let result = try await agent.run("Take this down")
+  #expect(result == Agent.Result(finished: false, reply: "Click where you want the words, then ask me again."))
+  #expect(runs == 1 && turns == 1)
+}

@@ -262,6 +262,8 @@ struct Agent {
         } catch {
           try Task.checkCancellation()
           let why = (error as? Sarvam.Failure)?.errorDescription
+          // Asking again would only repeat it: no cursor, no words, or told to stop.
+          if action.tool == "take_dictation" { return Result(finished: false, reply: why ?? "I could not take that down.") }
           missed[action.tool] = why ?? "One part did not work."
           log.append("Failed: \(label) (\(why ?? "it did not work"))")
           break

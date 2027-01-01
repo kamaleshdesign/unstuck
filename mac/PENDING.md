@@ -208,5 +208,5 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 ## Closing apps (2 Jan)
 - New tool close_app: Quit, never force. "all" closes every app but Finder, Claude, System Settings, password and payment apps, and asks first
 - Asked about first unless the words say close or quit and name the app. An app with unsaved work stays open and Unstuck says so
-- Ran: `--try "close Calculator"` closed Calculator. Not tried: by voice, Notes, "close all", an app that asks to save, DaVinci Resolve
+- Ran: `--try "close Calculator"` closed Calculator. The user tried closing by voice and said it works (which apps was not said). Not confirmed: Notes, "close all", an app that asks to save, DaVinci Resolve
 

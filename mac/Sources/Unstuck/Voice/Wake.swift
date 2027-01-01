@@ -30,6 +30,14 @@ enum WakePhrase {
     after(text, bare: false) != nil || after(text) == ""
   }
 
+  /// Nothing but the name, once or many times: someone calling it, not asking for anything.
+  static func isOnlyCalling(_ text: String) -> Bool {
+    let called = ["unstuck", "unstack", "unstick", "unstock", "anstak", "stuck"]
+    let words = text.lowercased().split { !$0.isLetter }.map(String.init)
+    return words.contains(where: called.contains)
+      && words.allSatisfy { called.contains($0) || greetings.contains($0) || ["un", "and", "on"].contains($0) }
+  }
+
   /// The task without the phrase. A translation may move "Unstuck" further in,
   /// as in "Hey, open the Unstuck calculator."
   static func removed(from text: String) -> String {

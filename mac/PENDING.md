@@ -199,3 +199,9 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - All clips through `--wake` in the app: "Unstuck" alone 15 of 18 (not the French, Japanese and Korean voices), full sentences 9 of 11, no false wake in 25
 - Not tried: the user's voice with this setting, false wakes over hours
 
+### Apps opening by themselves (the user's voice test, 1 Jan)
+- The log showed two causes: the name said again and again was taken as a task, and talk heard after waking was too (Prism gave not_a_task 0.53, under the 0.8 that closes the bar)
+- Now: words that are only the name close the bar. After waking, an app the words do not name, with Prism under 0.7 sure of a task, is asked about first ("Open DaVinci Resolve?")
+- The 0.8 limit stays: "help me start my portfolio" scores not_a_task 0.53
+- Unit tests and the build pass. Not tried by voice since the change. A confident wrong pick can still open an app without asking
+

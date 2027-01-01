@@ -65,6 +65,15 @@ final class Model: AgentUI {
     return words.split(separator: " ").count > phraseAndMore ? words : ""
   }
 
+  /// Talk heard after waking can reach the model, which then picks some app. So an app the words
+  /// do not name, for a task Prism is not sure about, is opened only after a yes.
+  nonisolated static func mustAskToOpen(_ app: String, task: String, verdict: Judge.Verdict?) -> Bool {
+    if let verdict, verdict.kind != "not_a_task", verdict.kindChance >= 0.7 { return false }
+    let words = task.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    let name = app.lowercased().split(separator: " ").map(String.init)
+    return !words.joined().contains(name.joined()) && !name.contains { $0.count > 3 && words.contains($0) }
+  }
+
   nonisolated static func asksToExport(_ words: String) -> Bool {
     words.lowercased().split { !$0.isLetter && !$0.isNumber }.contains {
       ["export", "save", "render", "download", "mp4", "exporting", "saving"].contains(String($0))
@@ -556,7 +565,7 @@ final class Model: AgentUI {
 
   private func answer(_ text: String) async throws {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    if text.isEmpty {
+    if text.isEmpty || WakePhrase.isOnlyCalling(text) {
       if woken { return close() }
       return showProblem("I did not hear any words. Try again.")
     }
@@ -575,7 +584,14 @@ final class Model: AgentUI {
     // Looked for only when the task speaks of one. macOS may stop to ask about a folder, so not on the main thread.
     let aboutPaper = verdict?.kind == "document" || text.range(of: #"\b(bill|letter|document|notice|form|invoice|receipt|pdf)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     let papers = prism && aboutPaper ? await Task.detached { Documents.files() }.value : []
-    let openApp = AppTools.open(apps, goal: text) { [weak self] in self?.status($0) }
+    var openApp = AppTools.open(apps, goal: text) { [weak self] in self?.status($0) }
+    if woken {
+      openApp.confirm = { value in
+        guard let value, let name = Apps.match(value, in: Array(apps.keys)),
+              Model.mustAskToOpen(name, task: text, verdict: verdict) else { return nil }
+        return "Open \(name)?"
+      }
+    }
     video.progress = { [weak self] in self?.status($0) }
     video.announce = { [weak self] in try await self?.say($0) }
     canvas.progress = { [weak self] in self?.status($0) }

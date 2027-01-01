@@ -197,8 +197,11 @@ enum Check {
     try? await Task.sleep(for: .seconds(2))
     print("Accessibility allowed: \(AXIsProcessTrusted())")
     print("In front: \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nothing")")
+    let controls = Controls()
     let start = Date()
-    print(Controls().listing())
+    // As a task would: ask an Electron app for its buttons, and wait for the window.
+    _ = try? await controls.world().tools.first { $0.name == "look" }?.run(nil, nil)
+    print(controls.listing())
     print(String(format: "Read in %.1f s", Date().timeIntervalSince(start)))
     return true
   }

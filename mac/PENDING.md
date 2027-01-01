@@ -51,7 +51,7 @@ Ran with --try: typed words in a new TextEdit document (checked in the document)
 
 Unit tested, not yet run: stopping when the answer is "no"; "stop it" and "cancel"; captions only when spoken of; dates and numbers nobody said.
 
-Not done: bug 11, apps such as Slack or WhatsApp. Their buttons are inside web content, which is not read today, so it needs a decision.
+Bug 11, Slack and the like: see the Electron section below.
 
 ## Voice test of the bill and dubbing sentences (29 Dec): not done
 - At 02:08 the mic button in the bar worked: Tamil speech was heard. It was not the bill sentence, so say both sentences again
@@ -151,4 +151,10 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - `--try` with typed sentences: youtube.com opened in the browser; a file in Downloads opened by its words; "lunch with Ravi tomorrow at 1 PM" reached add_event with the right day and time
 - Only https, and an address or search the person did not say is asked about first (unit test only). Programs and scripts are never opened
 - Not tried: saving a real event and the Calendar permission, a web search, the yes question on screen, any of it by voice
+
+## Buttons in Electron apps (built 1 Jan 2027, branch unfinished-features)
+- `--look "Visual Studio Code"`: 11 to 122 window controls in five runs, by what was on screen. Before, almost only menus
+- Web content is read only in apps that hold Electron Framework, never in a browser. Their names, such as file or chat names, go to the model
+- Claude's own app is never pressed. "Run" and "Debug" ask first, and typed words lose their new lines
+- Not tried: pressing or typing there in a real task, Slack, Notion or Discord (not installed). WhatsApp for Mac is not Electron and is unchanged
 

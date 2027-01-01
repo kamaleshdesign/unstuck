@@ -26,6 +26,7 @@ final class Controls {
   /// Fields that were empty, or that the person said yes to, and now hold our words.
   private var mine: [AXUIElement] = []
   private var window: AXUIElement?
+  private var electron = false
 
   /// Apps that are never read or pressed.
   nonisolated static func canControl(_ name: String) -> Bool {
@@ -33,6 +34,8 @@ final class Controls {
     let never = [
       "system settings", "system preferences", "installer", "securityagent", "usernotificationcenter",
       "coreservicesuiagent", "loginwindow", "terminal", "iterm", "script editor", "shortcuts", "unstuck",
+      // Its buttons allow what an agent may do. Only the person presses those.
+      "claude",
       // Resolve is only driven through its scripting API: a stray click can close the open project.
       "davinci",
     ]
@@ -44,8 +47,15 @@ final class Controls {
     "delete", "remove", "erase", "trash", "empty", "discard", "clear", "reset", "format",
     "save", "overwrite", "replace", "revert", "export", "upload", "move", "merge",
     "quit", "close", "restart", "shut", "log", "sign", "install", "uninstall", "submit", "reply", "forward",
+    "run", "debug",
     "ok", "yes", "continue", "allow", "accept", "agree", "confirm",
   ]
+
+  /// Apps such as Slack or VS Code draw everything as a web page inside their own window. They are
+  /// not browsers, so that page is the app itself.
+  nonisolated static func isElectron(_ bundle: URL?) -> Bool {
+    bundle.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("Contents/Frameworks/Electron Framework.framework").path) } ?? false
+  }
 
   /// Judged on the words of the control itself, not the menus that hold it.
   nonisolated static func needsYes(_ label: String, inDialog: Bool) -> Bool {
@@ -134,13 +144,23 @@ final class Controls {
     return (tools, "APP IN FRONT: \(app.name)\nCONTROLS:\n" + names.joined(separator: "\n"))
   }
 
+  /// An Electron app gives out its buttons only when asked to, and takes a moment. True when it was asked.
+  @discardableResult
+  func askForButtons() -> Bool {
+    guard let front = NSWorkspace.shared.frontmostApplication, Controls.isElectron(front.bundleURL),
+          Controls.canControl(front.bundleURL?.deletingPathExtension().lastPathComponent ?? ""), AXIsProcessTrusted() else { return false }
+    return AXUIElementSetAttributeValue(AXUIElementCreateApplication(front.processIdentifier), "AXManualAccessibility" as CFString, kCFBooleanTrue) == .success
+  }
+
   private func look() async throws -> String {
     guard Menus.allowed() else { throw Sarvam.Failure("Turn on Unstuck under Accessibility in Privacy and Security, then ask again.") }
     looked = true
     progress("Looking at the app")
+    if askForButtons() { try await Task.sleep(for: .milliseconds(500)) }
     read()
     // An app that has only just opened may not have its window yet.
-    for _ in 0..<10 where !list.contains(where: { !$0.label.contains(" > ") }) {
+    // An Electron window shows its frame first and fills in its buttons a little later.
+    for _ in 0..<10 where list.filter({ !$0.label.contains(" > ") }).count < (electron ? 3 : 1) {
       try await Task.sleep(for: .milliseconds(300))
       read()
     }
@@ -299,7 +319,9 @@ final class Controls {
   }
 
   private func write(_ words: String?) async throws -> String {
-    guard let words, !words.isEmpty else { throw Sarvam.Failure("There is nothing to type.") }
+    guard var words, !words.isEmpty else { throw Sarvam.Failure("There is nothing to type.") }
+    // In an app with a terminal or a send-on-Return box, a new line could run or send something.
+    if electron { words = Controls.oneLine(words) }
     guard let focus = typingPlace() else { throw Sarvam.Failure("The cursor is not in a place where I type. Press a text field first.") }
     progress("Typing")
     stale = true
@@ -353,6 +375,7 @@ final class Controls {
     guard AXIsProcessTrusted(), let front = NSWorkspace.shared.frontmostApplication,
           let name = front.bundleURL?.deletingPathExtension().lastPathComponent, Controls.canControl(name) else { return }
     app = (name, front.processIdentifier)
+    electron = Controls.isElectron(front.bundleURL)
     let root = AXUIElementCreateApplication(front.processIdentifier)
     AXUIElementSetMessagingTimeout(root, 1)
     // A whole read never holds the app up for long, however many menus there are.
@@ -376,11 +399,11 @@ final class Controls {
   }
 
   private func walk(_ node: AXUIElement, inDialog: Bool, depth: Int, deadline: ContinuousClock.Instant) {
-    guard depth < 9, list.count < 120, ContinuousClock.now < deadline else { return }
+    guard depth < 25, list.count < 120, ContinuousClock.now < deadline else { return }
     for child in children(node) {
       let role = text(child, kAXRoleAttribute)
       // Web pages are not read: their words are not to be trusted, and they may be a bank or a shop.
-      if role == "AXWebArea" { continue }
+      if role == "AXWebArea" && !electron { continue }
       let pressable = [kAXButtonRole, kAXCheckBoxRole, kAXRadioButtonRole, kAXPopUpButtonRole, kAXMenuButtonRole, kAXDisclosureTriangleRole, "AXLink", "AXTab"]
       if pressable.contains(role), value(child, kAXEnabledAttribute) as? Bool != false {
         let label = self.label(of: child)

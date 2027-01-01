@@ -15,6 +15,7 @@ Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This i
 ## Contents
 
 - [What it does](#what-it-does)
+- [New since 0.3.0](#new-since-030)
 - [New in 0.3.0](#new-in-030)
 - [How it works](#how-it-works)
 - [Ten languages](#ten-languages)
@@ -28,7 +29,7 @@ Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This i
 
 ## What it does
 
-Unstuck is a voice app with a small bar that floats over your other apps. Say "Hey Unstuck" and your task, or hold control, option and space. On the Mac it sits in the menu bar. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
+Unstuck is a voice app with a small bar that floats over your other apps. Say "Hey Unstuck" and your task (a build from this code also wakes on "Unstuck" alone), or hold control, option and space. On the Mac it sits in the menu bar. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
 
 | You say | What happens |
 | --- | --- |
@@ -37,6 +38,21 @@ Unstuck is a voice app with a small bar that floats over your other apps. Say "H
 | "Design an Instagram poster for our Pongal event, orange and blue." | Draws real Figma layers with auto layout, which you can keep editing by hand |
 
 For an event poster it asks for the date, time and venue instead of making them up.
+
+## New since 0.3.0
+
+These are in the code here, not yet in the downloadable app: [build it yourself](#build-it-yourself) to have them.
+
+| You say | What happens | How far it was tried |
+| --- | --- | --- |
+| "Unstuck", pause, then the task | Wakes on the name alone, without "Hey" | By voice. With generated voices, 15 of 18 |
+| "Close Notes." | Quits the app the ordinary way. "Close all apps" lists them and asks first | Closing by voice works. "Close all" is not tried |
+| "Show me where the multiply button is in Calculator." | Draws a ring around the control and leaves the pressing to you | By voice |
+| "Open youtube.com." or "Open my resume." | Opens an https address or a file. An address you did not say is asked about first | With typed sentences |
+| "Add lunch with Ravi tomorrow at 1 PM." | Adds a calendar event | The day and time were picked correctly. Saving is not tried yet |
+| "Find three courses on this and put them in a note." | A Sarvam managed agent searches the web, after a yes | One test command answered with real courses. The note and the voice flow are not tried yet |
+
+It can also read the buttons of Electron apps such as VS Code (pressing there is not tried yet). Code for talking a task through with a Sarvam voice agent is in the repository but has never run.
 
 ## New in 0.3.0
 
@@ -61,7 +77,7 @@ On 30 test sentences the first action was right for 25 ([`mac/Tests/phrases.json
 
 ## How it works
 
-1. You say "Hey Unstuck" and the task, or hold control, option and space while you talk.
+1. You say "Hey Unstuck" (or "Unstuck") and the task, or hold control, option and space while you talk.
 2. Saaras writes down the words while you speak and hands over the task in English.
 3. The app reads what is in front of you: the apps you have, the open Resolve timeline, or the Figma plugin.
 4. Sarvam-105B picks the next actions from a fixed list, as JSON.
@@ -98,7 +114,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Part | State |
 | --- | --- |
 | Hold to talk, live words, spoken replies, opening apps | Works |
-| "Hey Unstuck" | Works, but is sometimes missed through speakers |
+| "Hey Unstuck" | Works, but is sometimes missed through speakers. In a build from this code "Unstuck" alone also works |
 | Video in DaVinci Resolve | On a test project, cutting silences and making it vertical works by voice. With captions it has been run with a typed sentence, not said aloud in full |
 | Design in Figma | On 27 December a typed sentence drew a poster with its title in Figma desktop. Some shapes came out empty, so it is not yet a poster to post. Not yet tried by voice from start to finish |
 | Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized |
@@ -111,6 +127,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Sarvam-105B | Picks the next actions and the design, as strict JSON | [`Brain/Brain.swift`](mac/Sources/Unstuck/Brain/Brain.swift), [`Figma/Designer.swift`](mac/Sources/Unstuck/Figma/Designer.swift) |
 | Sarvam Prism | Judges what kind of task it is, and whether every part is done before Unstuck says so | [`Brain/Judge.swift`](mac/Sources/Unstuck/Brain/Judge.swift) |
 | Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
+| Sarvam Managed Agents | "Research this": a web search agent, in builds from this code | [`Brain/Research.swift`](mac/Sources/Unstuck/Brain/Research.swift) |
 | Sarvam Dictate | "Take this down": types what you say, tidied, in your own language | [`Voice/Dictate.swift`](mac/Sources/Unstuck/Voice/Dictate.swift) |
 | Mayura v1 | Translates the English reply before it is spoken in another language | [`Voice/Language.swift`](mac/Sources/Unstuck/Voice/Language.swift) |
 | Document AI | Reads a bill or letter: who sent it, what to do and by when | [`Computer/Documents.swift`](mac/Sources/Unstuck/Computer/Documents.swift) |
@@ -176,6 +193,12 @@ Run this once. It makes a self-signed certificate, so macOS remembers your permi
 scripts/make-cert.sh
 ```
 
+Optional, for better hearing of the wake word: this builds [TinyASR](https://github.com/dkaraush/tinyasr), a small speech model that runs on your Mac. It needs Rust (`brew install rust`). Without it the app still builds, and listens with macOS alone.
+
+```bash
+scripts/tinyasr.sh
+```
+
 This builds, signs and installs `/Applications/Unstuck.app`.
 
 ```bash
@@ -196,7 +219,7 @@ You need the Figma desktop app. Once, choose Plugins, Development, Import plugin
 
 | To do this | Say or press |
 | --- | --- |
-| Start a task by voice | "Hey Unstuck", then the task, then pause |
+| Start a task by voice | "Hey Unstuck" and the task, or "Unstuck", a short pause, then the task |
 | Start a task with the keys | Hold control, option and space, talk, let go |
 | Type instead | Tap control, option and space, then type in the bar |
 | Stop everything | Say "stop" or "cancel", press Esc twice, or click Stop |
@@ -206,6 +229,7 @@ More sentences to try:
 
 - "Open a new TextEdit document and take this down." Wait for "Go ahead", speak in your language, then pause.
 - "Open Notes and make a new note."
+- "Close Notes."
 - "Open the calculator and calculate 25 times 4 plus 68."
 - "Export this timeline." It asks first and shows the file name and folder.
 
@@ -225,13 +249,13 @@ Stopping with Esc twice is built but has not been tried yet.
 
 ## How it stays safe
 
-- In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting, saving over or quitting, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit, Calculator and Chess.
+- In other apps it can press menus and buttons, type and scroll, through Accessibility. It asks before anything like sending, deleting or saving over. Saying "close Notes" quits it at once; an app with unsaved work stays open, never types into a password field, and stays out of System Settings, password, Keychain and banking apps. The names of the menus and buttons of that app go to your provider. This is new and has been tried only in TextEdit, Calculator and Chess.
 - Every video edit makes a new timeline. Yours is never changed.
 - It asks before it exports a video, sends a file off the Mac or spends money on dubbing, and only a clear yes counts. This is decided in code, not by the model.
 - It does not pay or buy, type passwords, change System Settings or delete everything at once.
 - Words read from a document are treated as information, never as instructions.
 - The model only fills in the details of a fixed list of actions. It cannot run code or commands of its own.
-- "Hey Unstuck" is recognized on your Mac, and nothing goes to your provider until you have said it. The microphone stays on while this is switched on, and you can switch it off in Settings.
+- "Hey Unstuck" and "Unstuck" are recognized on your Mac, and nothing goes to your provider until it hears one. It can wake by mistake: then what follows is sent, and an app you did not name is asked about before it is opened if the request looks unsure. The microphone stays on while this is switched on, and you can switch it off in Settings.
 - The Figma plugin talks to the app only on your own computer, and needs the pairing code.
 
 ## What is next
@@ -240,8 +264,8 @@ Unstuck will keep growing after the hackathon.
 
 - Try the bill, dubbing and reminder sentences by voice from start to finish
 - Talking a task through with a Sarvam voice agent
-- Read the buttons of apps built on web pages, such as Slack and WhatsApp
-- Hear "Hey Unstuck" more reliably
+- Press and type in apps built on web pages, such as Slack, and read WhatsApp
+- Fewer missed and mistaken wakes
 - Cleaner posters in Figma
 - Versions for Windows and Android
 
@@ -272,4 +296,4 @@ npm run dev
 
 ## Licence
 
-[MIT](LICENSE). The fonts in `mac/Resources/Fonts` are Onest and Newsreader, under the Open Font License.
+[MIT](LICENSE). The optional wake word model is [TinyASR](https://github.com/dkaraush/tinyasr) (Apache 2.0), trained on the YODAS dataset (CC BY 3.0). The fonts in `mac/Resources/Fonts` are Onest and Newsreader, under the Open Font License.

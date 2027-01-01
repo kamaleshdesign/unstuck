@@ -205,3 +205,8 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - The 0.8 limit stays: "help me start my portfolio" scores not_a_task 0.53
 - Unit tests and the build pass. Not tried by voice since the change. A confident wrong pick can still open an app without asking
 
+## Closing apps (2 Jan)
+- New tool close_app: Quit, never force. "all" closes every app but Finder, Claude, System Settings, password and payment apps, and asks first
+- Asked about first unless the words say close or quit and name the app. An app with unsaved work stays open and Unstuck says so
+- Ran: `--try "close Calculator"` closed Calculator. Not tried: by voice, Notes, "close all", an app that asks to save, DaVinci Resolve
+

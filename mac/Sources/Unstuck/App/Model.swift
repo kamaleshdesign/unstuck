@@ -678,7 +678,7 @@ final class Model: AgentUI {
             },
             start: { [weak self] in self?.nextTask = $0 })], "")
         }
-        return ([openApp] + errands + dictation + screen.tools + video + figma.tools,
+        return ([openApp, CloseApp.tool(goal: text)] + errands + dictation + screen.tools + video + figma.tools,
                 resolve.state + "\n" + figma.state + "\n" + screen.state + "\nAPPS:\n" + apps.keys.sorted().joined(separator: "\n"))
       },
       decide: { [weak self] goal, done, state, tools in

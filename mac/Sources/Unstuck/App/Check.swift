@@ -281,7 +281,7 @@ enum Check {
                        Reminders.eventTool(save: { print("Would add: \($0), \($1), \($2) min") }, announce: { print("Says: \($0)") }),
                        Places.website(said: { goal }), Places.file(),
                        Research.tool(find: { _ in throw Sarvam.Failure("Not run from --try.") })]
-        return ([AppTools.open(apps, goal: goal) { _ in }, paper, booth] + errands + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
+        return ([AppTools.open(apps, goal: goal) { _ in }, CloseApp.tool(goal: goal, only: practice), paper, booth] + errands + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in
         print("So far: \(done.suffix(6))")

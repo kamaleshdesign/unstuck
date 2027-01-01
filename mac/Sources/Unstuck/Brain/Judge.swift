@@ -13,7 +13,7 @@ enum Judge {
   }
 
   static let kinds = [
-    "apps": "Open an app, or press, type or calculate something in one",
+    "apps": "Open or close an app, or press, type or calculate something in one",
     "video": "Edit, caption, resize or export a video",
     "design": "Make or change a poster, screen or other design",
     "document": "Read or understand a letter, bill, form or other file",
@@ -36,7 +36,7 @@ enum Judge {
   static func narrow(_ tools: [Tool], to kind: String?) -> [Tool] {
     guard let group = kind.flatMap({ groups[$0] }), tools.contains(where: { group.contains($0.name) }) else { return tools }
     // Research can be about anything, so a task about Figma or a video keeps it too.
-    return tools.filter { group.contains($0.name) || $0.name == "open_app" || $0.name == "research" }
+    return tools.filter { group.contains($0.name) || $0.name == "open_app" || $0.name == "close_app" || $0.name == "research" }
   }
 
   /// Sure enough that nothing was asked, so the bar closes without a fuss.

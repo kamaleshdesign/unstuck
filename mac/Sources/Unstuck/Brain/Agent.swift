@@ -291,6 +291,8 @@ struct Agent {
       }
       // Some actions usually end a task, so another turn is not spent finding that out.
       guard succeeded == move.actions.count, missed.isEmpty else { continue }
+      // Nothing else was asked.
+      if move.actions.last?.tool == "close_app", !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
       // The person's own words are on the screen. There is nothing for Prism to weigh.
       if move.actions.last?.tool == "take_dictation", !Agent.hasSecondPart(goal) {
         return Result(finished: true, reply: "Done. It is written on the screen.")

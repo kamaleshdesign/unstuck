@@ -180,3 +180,4 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - Not tried: a real voice, the live microphone, false wakes over hours, CPU and battery while waiting
 - English model only, about 40 MB in the app
 
+- The user's own voice, live microphone, 1 Jan: said 7 times, woke 7 times (20:24 to 20:26), TinyASR first every time. The app used about 8% CPU and 177 MB while waiting (one reading). Still not tried: false wakes over hours, battery, a noisy room

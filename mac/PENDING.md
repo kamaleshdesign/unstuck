@@ -158,3 +158,9 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - Claude's own app is never pressed. "Run" and "Debug" ask first, and typed words lose their new lines
 - Not tried: pressing or typing there in a real task, Slack, Notion or Discord (not installed). WhatsApp for Mac is not Electron and is unchanged
 
+## Research with a Sarvam Managed Agent, the Cowork feature (built 1 Jan 2027, branch unfinished-features)
+- `--research` made and deployed the agent and answered one question in 7.8 s: two real SwiftUI courses with addresses. Used 39,260 input tokens (20,608 cached), 172 output, one web search. At the listed token rates about 0.30 rupees, plus any search fee, which is not published
+- `--try` picks research for "find ... courses and put them in a note" and asks before spending. It answers no there
+- The agent has web search only. Its settings cap a turn at 30,000 tokens, yet the run above counted more input, so do not rely on the cap
+- Not tried: the yes in the app, the note being written and opened, voice. Not in the README
+

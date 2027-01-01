@@ -35,7 +35,8 @@ enum Judge {
   /// Fewer tools, fewer wrong picks. All stay when none of the kind's own can be used.
   static func narrow(_ tools: [Tool], to kind: String?) -> [Tool] {
     guard let group = kind.flatMap({ groups[$0] }), tools.contains(where: { group.contains($0.name) }) else { return tools }
-    return tools.filter { group.contains($0.name) || $0.name == "open_app" }
+    // Research can be about anything, so a task about Figma or a video keeps it too.
+    return tools.filter { group.contains($0.name) || $0.name == "open_app" || $0.name == "research" }
   }
 
   /// Sure enough that nothing was asked, so the bar closes without a fuss.

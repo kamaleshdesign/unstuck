@@ -117,7 +117,7 @@ final class Controls {
     // that dropped the rest of the task.
     if let front = NSWorkspace.shared.frontmostApplication?.bundleURL?.deletingPathExtension().lastPathComponent,
        !Controls.canControl(front) { return ([], "") }
-    var tools = [Tool(name: "look", help: "reads the menus and buttons of the app in front, so that press and type can be used. Use it first whenever the task is to press, type or write something inside an app.") { [unowned self] _, _ in
+    var tools = [Tool(name: "look", help: "reads the menus and buttons of the app in front, so that press and type can be used. Use it first whenever the task is to press, type or write something inside an app, or to show where something is.") { [unowned self] _, _ in
       try await look()
     }]
     guard looked else { return (tools, "") }
@@ -133,6 +133,10 @@ final class Controls {
         return "Press “\(list[i].label)” in \(app.name)?"
       },
       run: { [unowned self] value, _ in try await press(value) }))
+    tools.append(Tool(
+      name: "point",
+      help: "value is one name from CONTROLS, copied exactly. Circles it on the screen and tells the person to press it. It presses nothing. Give only the first control they need.",
+      run: { [unowned self] value, _ in try point(value) }))
     tools.append(Tool(
       name: "type", help: "value is the words to type where the cursor is: the person's own words, or what they asked you to write, such as a poem, or an answer worked out earlier. This is the only way to put words in: never use Copy or Paste. A new document already has the cursor in it. To choose another place, press a text field first. It does not press Return or send anything. Give the whole text in one go.",
       confirm: { [unowned self] _ in questionBeforeTyping(in: app.name) },
@@ -220,6 +224,31 @@ final class Controls {
       stale = true
     }
     return "Pressed “\(list[i].label)”."
+  }
+
+  /// What is said about the circled control. A menu item cannot be circled until its menu is open.
+  nonisolated static func directions(_ label: String) -> String {
+    let parts = label.components(separatedBy: " > ")
+    if parts.count > 1 { return "Open the \(parts[0]) menu, then choose \(parts.dropFirst().joined(separator: ", then "))." }
+    if label.hasPrefix("Text field: ") { return "Click in the circled box and type there." }
+    return "Press “\(label)”. I circled it."
+  }
+
+  private func point(_ value: String?) throws -> String {
+    guard !stale, let app, let i = Controls.index(value, in: list.map(\.label)), var element = list[i].element else {
+      throw Sarvam.Failure("There is no such control.")
+    }
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.pid else {
+      throw Sarvam.Failure("\(app.name) is no longer in front.")
+    }
+    // For a menu item, its menu's title in the menu bar.
+    if list[i].label.contains(" > ") {
+      while text(element, kAXRoleAttribute) != kAXMenuBarItemRole, let parent = self.element(element, kAXParentAttribute) { element = parent }
+    }
+    guard let frame = frame(of: element) else { throw Sarvam.Failure("I cannot see where \(list[i].label) is.") }
+    Pointer.show(frame)
+    log.notice("pointed at \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))")
+    return Controls.directions(list[i].label)
   }
 
   /// The listed label of a button, or of a menu item, which is listed with the menus that hold it.
@@ -358,11 +387,15 @@ final class Controls {
     return "Scrolled \(way!)."
   }
 
-  private func middle(of window: AXUIElement) -> CGPoint? {
+  private func frame(of element: AXUIElement) -> CGRect? {
     var origin = CGPoint.zero, size = CGSize.zero
-    guard let p = value(window, kAXPositionAttribute), let s = value(window, kAXSizeAttribute),
+    guard let p = value(element, kAXPositionAttribute), let s = value(element, kAXSizeAttribute),
           AXValueGetValue(p as! AXValue, .cgPoint, &origin), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
-    return CGPoint(x: origin.x + size.width / 2, y: origin.y + size.height / 2)
+    return size.width > 0 && size.height > 0 ? CGRect(origin: origin, size: size) : nil
+  }
+
+  private func middle(of window: AXUIElement) -> CGPoint? {
+    frame(of: window).map { CGPoint(x: $0.midX, y: $0.midY) }
   }
 
   // MARK: Reading

@@ -278,7 +278,22 @@ enum Check {
       })
     agent.answer = { Controls.calculatorAnswer() }
     await judged(&agent, goal, ai)
-    do { let result = try await agent.run(goal); print("\(result.finished ? "Done" : "Not finished"): \(result.reply)"); return true }
+    do {
+      let result = try await agent.run(goal)
+      print("\(result.finished ? "Done" : "Not finished"): \(result.reply)")
+      // The ring is left up long enough to be seen.
+      if Agent.wantsShowing(goal) {
+        try? await Task.sleep(for: .seconds(1))
+        // Where the ring really is on the screen, from the window server.
+        for w in CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        where w[kCGWindowOwnerPID as String] as? Int32 == ProcessInfo.processInfo.processIdentifier {
+          let b = w[kCGWindowBounds as String] as? [String: CGFloat] ?? [:]
+          print("Ring window: \(Int(b["X"] ?? 0)),\(Int(b["Y"] ?? 0)) \(Int(b["Width"] ?? 0))x\(Int(b["Height"] ?? 0))")
+        }
+        try? await Task.sleep(for: .seconds(3))
+      }
+      return true
+    }
     catch { print("Failed: \(error.localizedDescription)"); return false }
   }
 

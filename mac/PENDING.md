@@ -164,3 +164,10 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - The agent has web search only. Its settings cap a turn at 30,000 tokens, yet the run above counted more input, so do not rely on the cap
 - Not tried: the yes in the app, the note being written and opened, voice. Not in the README
 
+
+## Guide mode: "show me where" (built 1 Jan 2027, branch unfinished-features)
+- The idea is in Freefall and DeskDive (both MIT); the code here is our own
+- `--try "Show me where the multiply button is in Calculator"` opened it and drew the ring around Multiply: control at 719,296 48x48, ring window 8 points around it
+- When the words ask to be shown, press, type and scroll are not offered at all
+- Not tried: the ring seen by eye, a menu item, a text field, an Electron app, two screens, voice
+- One of two runs first asked "What do you need help with?" before going on

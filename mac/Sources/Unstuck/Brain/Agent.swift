@@ -63,6 +63,18 @@ struct Agent {
     return (verb == "open" || verb == "launch") && !hasSecondPart(goal) && !words.contains { ["and", "then", "read", "tell"].contains($0) }
   }
 
+  /// "Show me where", "how do I": the person wants to do it themselves.
+  nonisolated static func wantsShowing(_ goal: String) -> Bool {
+    goal.range(of: #"\b(show me (how|where|which)|where (is|are|do i|can i|to)|how (do|can) i|guide me|walk me through|point (me )?(to|at|out))\b"#,
+               options: [.regularExpression, .caseInsensitive]) != nil
+  }
+
+  /// When showing, nothing that presses, types or changes is offered. Otherwise there is nothing to point at.
+  nonisolated static func offered(_ tools: [Tool], for goal: String) -> [Tool] {
+    let showing: Set = ["open_app", "look", "point", "open_file", "open_website"]
+    return tools.filter { wantsShowing(goal) ? showing.contains($0.name) : $0.name != "point" }
+  }
+
   nonisolated static func finishesAPiece(_ actions: [Action]) -> Bool {
     actions.last?.tool == "type" && actions.last?.value?.contains("\n") == true
   }
@@ -152,7 +164,7 @@ struct Agent {
     for _ in 0..<Agent.maxTurns {
       let now = try await world()
       // Sent round again, everything is offered: the narrowing may have left out what was needed.
-      let tools = extraRound ? now.tools : Judge.narrow(now.tools, to: kind)
+      let tools = Agent.offered(extraRound || Agent.wantsShowing(goal) ? now.tools : Judge.narrow(now.tools, to: kind), for: goal)
       let move = try await decide(goal, Array(log.suffix(40)), now.state, tools)
       try Task.checkCancellation()
       if !move.steps.isEmpty { ui.steps(Array(move.steps.prefix(4))) }
@@ -176,7 +188,7 @@ struct Agent {
       for (place, action) in move.actions.enumerated() {
         try Task.checkCancellation()
         // Another app is in front now. What was to be pressed or typed is chosen again, from its own screen.
-        if ["press", "type", "scroll", "take_dictation"].contains(action.tool), move.actions[..<place].contains(where: { $0.tool == "open_app" }) {
+        if ["press", "type", "scroll", "point", "take_dictation"].contains(action.tool), move.actions[..<place].contains(where: { $0.tool == "open_app" }) {
           log.append("Not run yet: \(action.tool). Another app has just come to the front, so choose again from what it shows now.")
           break
         }
@@ -285,6 +297,8 @@ struct Agent {
       }
       // Asked only to open it. The model liked to go on and offer to send it away.
       if move.actions.last?.tool == "open_file", Agent.onlyOpensAFile(goal) { return Result(finished: true, reply: told) }
+      // One step shown. The next is the person's to take.
+      if move.actions.last?.tool == "point" { return Result(finished: true, reply: told) }
       // What the document says is the answer.
       if ["read_document", "dub_video", "research"].contains(move.actions.last?.tool ?? ""), !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
       // "Talk it through with me and then ..." is still one talk; what follows is its step.

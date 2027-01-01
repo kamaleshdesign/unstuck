@@ -47,7 +47,10 @@ final class TinySpotter: @unchecked Sendable {
       if session == nil {
         var error = [CChar](repeating: 0, count: 512)
         session = tinyasr_session_new(models, "en", nil, 0, 0, &error, error.count)
-        tinyasr_session_set_context(session, "Unstuck", nil, nil, 5)
+        tinyasr_session_set_context(session, "Unstuck", nil, nil, 6)
+        // A word at the very start of a session is missed, so it begins with a second of quiet.
+        let quiet = [Float](repeating: 0, count: 16_000)
+        _ = tinyasr_session_push(session, quiet, quiet.count)
       }
       let samples = pcm.withUnsafeBytes { $0.bindMemory(to: Int16.self).map { Float($0) / 32768 } }
       guard let reply = tinyasr_session_push(session, samples, samples.count) else { return }

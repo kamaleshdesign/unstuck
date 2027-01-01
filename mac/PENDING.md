@@ -187,3 +187,10 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - A second, Tamil listener was tried and removed: it added one phrase and took waiting CPU from about 8% to 30%
 - Generated voices through `--wake`: "Unstuck" alone woke 10 of 18 (English UK, Tamil, Telugu, Kannada, Hindi, Bengali, Russian, Arabic, Spanish, Portuguese voices; not US English, French, German, Italian, Japanese, Chinese, Korean). 5 English and 6 Tamil or Hindi sentences all woke. One false wake in 9 other sentences: "Unstack the boxes"
 - Not tried: the user's voice with the name alone, false wakes over hours
+
+### Later the same day: all 18 voices, at a cost
+- The misses came from a word at the very start of a session. Each session now begins with a second of quiet, and the hint is at strength 6
+- Generated voices: "Unstuck" alone 18 of 18; full sentences 10 of 11 ("வணக்கம் அன்ஸ்டக்" misses)
+- **False wakes: 6 of 25 other sentences**, mostly ones starting "Un..." or "In...", such as "Understand what I am saying". A false wake sends what follows to Sarvam
+- The safer setting, measured on the same clips in a harness and not in the app: strength 3, and the name alone only when nothing follows it in what was written: 15 of 18, 9 of 11, no false wake in 25
+

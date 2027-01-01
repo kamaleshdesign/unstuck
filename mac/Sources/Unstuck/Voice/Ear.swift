@@ -9,13 +9,16 @@ private final class Feed: @unchecked Sendable {
   private var lastAudio = ContinuousClock.now
   private static let keep = 30 // Pieces of about 100 ms.
 
-  func take(_ pcm: Data, _ level: Float) {
+  /// True while the audio is only being searched for the phrase.
+  @discardableResult
+  func take(_ pcm: Data, _ level: Float) -> Bool {
     lock.withLock {
       lastAudio = .now
       recent.append((pcm, level))
       if recent.count > Feed.keep { recent.removeFirst(recent.count - Feed.keep) }
       if let sink { sink(pcm, level) }
       else if let buffer = OnDevice.buffer(pcm) { request?.append(buffer) }
+      return request != nil
     }
   }
 
@@ -50,6 +53,8 @@ final class Ear {
   private let microphone = Microphone()
   private let feed = Feed()
   private var recognizer: SFSpeechRecognizer?
+  /// Nil unless tinyasr was built in.
+  private lazy var spotter = TinySpotter(folder: TinySpotter.bundled)
   private var task: SFSpeechRecognitionTask?
   private var renew: Task<Void, Never>?
   private var open = false
@@ -64,7 +69,9 @@ final class Ear {
       guard recognizer != nil else { return onProblem("This Mac cannot recognize speech on its own, so \"Hey Unstuck\" is off.") }
       open = true
       let feed = feed
-      microphone.start(onAudio: { feed.take($0, $1) }, onFailure: { [weak self] in
+      let spotter = spotter
+      let heard: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.spotted() } }
+      microphone.start(onAudio: { if feed.take($0, $1) { spotter?.push($0, heard: heard) } }, onFailure: { [weak self] in
         Task { @MainActor in
           self?.close()
           self?.onProblem("I could not open the microphone.")
@@ -78,11 +85,13 @@ final class Ear {
   func forward(to sink: @escaping @Sendable (Data, Float) -> Void, replay: Bool) {
     wait() // The microphone must be open.
     drop()
+    spotter?.reset()
     feed.forward(to: sink, replay: replay)
   }
 
   func close() {
     drop()
+    spotter?.reset()
     feed.clear()
     if open { microphone.close() }
     open = false
@@ -114,9 +123,19 @@ final class Ear {
     }
   }
 
+  private func spotted() {
+    // Heard late: already woken, or no longer waiting.
+    guard open, task != nil else { return }
+    log.notice("woken by tinyasr")
+    failures = 0
+    drop()
+    onWake()
+  }
+
   private func heard(_ text: String?, ended: Bool, failure: String?, from: Int) {
     guard from == session else { return }
     if let text, WakePhrase.after(text) != nil {
+      log.notice("woken by the Mac's recognizer")
       failures = 0
       drop()
       return onWake()

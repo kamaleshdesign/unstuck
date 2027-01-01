@@ -147,28 +147,36 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - The Gujarati poster clip was skipped; Gujarati uses the Calculator clip
 - After a rebuild the Keychain asks for the password again. Type nothing from a script until it is allowed
 
-## Opening websites and files, calendar events (built 1 Jan 2027, branch unfinished-features)
+## Opening websites and files, calendar events (built 1 Jan 2027, merged into main)
 - `--try` with typed sentences: youtube.com opened in the browser; a file in Downloads opened by its words; "lunch with Ravi tomorrow at 1 PM" reached add_event with the right day and time
 - Only https, and an address or search the person did not say is asked about first (unit test only). Programs and scripts are never opened
 - Not tried: saving a real event and the Calendar permission, a web search, the yes question on screen, any of it by voice
 
-## Buttons in Electron apps (built 1 Jan 2027, branch unfinished-features)
+## Buttons in Electron apps (built 1 Jan 2027, merged into main)
 - `--look "Visual Studio Code"`: 11 to 122 window controls in five runs, by what was on screen. Before, almost only menus
 - Web content is read only in apps that hold Electron Framework, never in a browser. Their names, such as file or chat names, go to the model
 - Claude's own app is never pressed. "Run" and "Debug" ask first, and typed words lose their new lines
 - Not tried: pressing or typing there in a real task, Slack, Notion or Discord (not installed). WhatsApp for Mac is not Electron and is unchanged
 
-## Research with a Sarvam Managed Agent, the Cowork feature (built 1 Jan 2027, branch unfinished-features)
+## Research with a Sarvam Managed Agent, the Cowork feature (built 1 Jan 2027, merged into main)
 - `--research` made and deployed the agent and answered one question in 7.8 s: two real SwiftUI courses with addresses. Used 39,260 input tokens (20,608 cached), 172 output, one web search. At the listed token rates about 0.30 rupees, plus any search fee, which is not published
 - `--try` picks research for "find ... courses and put them in a note" and asks before spending. It answers no there
 - The agent has web search only. Its settings cap a turn at 30,000 tokens, yet the run above counted more input, so do not rely on the cap
 - Not tried: the yes in the app, the note being written and opened, voice. Not in the README
 
 
-## Guide mode: "show me where" (built 1 Jan 2027, branch unfinished-features)
+## Guide mode: "show me where" (built 1 Jan 2027, merged into main)
 - The idea is in Freefall and DeskDive (both MIT); the code here is our own
 - `--try "Show me where the multiply button is in Calculator"` opened it and drew the ring around Multiply: control at 719,296 48x48, ring window 8 points around it
 - When the words ask to be shown, press, type and scroll are not offered at all
 - By voice on 1 Jan, talk keys held: the log shows it heard the sentence, opened Calculator and pointed at Multiply. An earlier one second press heard nothing
 - The user saw the ring around Multiply. Not tried: a menu item, a text field, an Electron app, two screens
 - One of two runs first asked "What do you need help with?" before going on
+
+## TinyASR beside the Mac's recognizer for "Hey Unstuck" (1 Jan 2027, merged into main, not pushed)
+- `brew install rust`, then `mac/scripts/tinyasr.sh`, then build. Without that the app builds and hears as before
+- Either listener wakes the app. Apache 2.0 code and models, trained on YODAS (CC BY 3.0): credit both if shipped
+- Generated voices through `--wake`: "Hey Unstuck" in 5 voices, TinyASR 5 of 5, the Mac's recognizer 2 of 5. No false wake on 5 other sentences
+- Not tried: a real voice, the live microphone, false wakes over hours, CPU and battery while waiting
+- English model only, about 40 MB in the app
+

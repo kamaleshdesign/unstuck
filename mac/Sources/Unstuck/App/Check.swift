@@ -66,6 +66,20 @@ enum Check {
     print("Recognizer: \(recognizer.locale.identifier)")
     print("Heard: \(text)")
     print("After the wake phrase: \(WakePhrase.after(text) ?? "(phrase not found)")")
+    // The second ears hear the file as the microphone would give it, 100 ms at a time, then silence.
+    if let spotter = TinySpotter(folder: TinySpotter.bundled) {
+      let pcm = Data(wav[(at.upperBound + 4)...]) + Data(count: 64_000)
+      let found = Found()
+      let start = Date()
+      for at in stride(from: 0, to: pcm.count, by: 3200) {
+        spotter.push(Data(pcm.dropFirst(at).prefix(3200))) { found.set() }
+      }
+      spotter.wait()
+      print("TinyASR: \(found.value ? "heard the phrase" : "phrase not found")")
+      print(String(format: "TinyASR took %.2f s for %.1f s of audio", Date().timeIntervalSince(start), Double(pcm.count) / 32_000))
+    } else {
+      print("TinyASR: not built in")
+    }
     return true
   }
 
@@ -432,4 +446,11 @@ private final class Once: Sendable {
   func finish(_ text: String) {
     waiting.withLock { $0?.resume(returning: text); $0 = nil }
   }
+}
+
+/// Set from the spotter's queue.
+private final class Found: Sendable {
+  private let flag = Mutex(false)
+  var value: Bool { flag.withLock { $0 } }
+  func set() { flag.withLock { $0 = true } }
 }

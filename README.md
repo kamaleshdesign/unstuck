@@ -15,7 +15,7 @@ Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This i
 ## Contents
 
 - [What it does](#what-it-does)
-- [New since 0.3.0](#new-since-030)
+- [New in 0.4.0](#new-in-040)
 - [New in 0.3.0](#new-in-030)
 - [How it works](#how-it-works)
 - [Ten languages](#ten-languages)
@@ -29,7 +29,7 @@ Built for the Sarvam Year-End Hackathon, track: **Stop Procrastinating**. This i
 
 ## What it does
 
-Unstuck is a voice app with a small bar that floats over your other apps. Say "Hey Unstuck" and your task (a build from this code also wakes on "Unstuck" alone), or hold control, option and space. On the Mac it sits in the menu bar. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
+Unstuck is a voice app with a small bar that floats over your other apps. Say "Hey Unstuck" and your task (or just "Unstuck"), or hold control, option and space. On the Mac it sits in the menu bar. It splits the task into two to four tiny steps, the first one very easy, and does them with you.
 
 | You say | What happens |
 | --- | --- |
@@ -39,9 +39,7 @@ Unstuck is a voice app with a small bar that floats over your other apps. Say "H
 
 For an event poster it asks for the date, time and venue instead of making them up.
 
-## New since 0.3.0
-
-These are in the code here, not yet in the downloadable app: [build it yourself](#build-it-yourself) to have them.
+## New in 0.4.0
 
 | You say | What happens | How far it was tried |
 | --- | --- | --- |
@@ -109,12 +107,12 @@ Each request started with "Hey Unstuck". The clips use generated Bulbul voices, 
 
 ## Where it stands
 
-Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself. The download is version 0.3.0.
+Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshdesign/unstuck/releases/latest/download/Unstuck.dmg) or build it yourself. The download is version 0.4.0.
 
 | Part | State |
 | --- | --- |
 | Hold to talk, live words, spoken replies, opening apps | Works |
-| "Hey Unstuck" | Works, but is sometimes missed through speakers. In a build from this code "Unstuck" alone also works |
+| "Hey Unstuck" | Works, but is sometimes missed through speakers. "Unstuck" alone also works |
 | Video in DaVinci Resolve | On a test project, cutting silences and making it vertical works by voice. With captions it has been run with a typed sentence, not said aloud in full |
 | Design in Figma | On 27 December a typed sentence drew a poster with its title in Figma desktop. Some shapes came out empty, so it is not yet a poster to post. Not yet tried by voice from start to finish |
 | Downloadable app | A DMG in [Releases](https://github.com/kamaleshdesign/unstuck/releases), not notarized |
@@ -127,7 +125,7 @@ Early and still being built. [Download Unstuck.dmg](https://github.com/kamaleshd
 | Sarvam-105B | Picks the next actions and the design, as strict JSON | [`Brain/Brain.swift`](mac/Sources/Unstuck/Brain/Brain.swift), [`Figma/Designer.swift`](mac/Sources/Unstuck/Figma/Designer.swift) |
 | Sarvam Prism | Judges what kind of task it is, and whether every part is done before Unstuck says so | [`Brain/Judge.swift`](mac/Sources/Unstuck/Brain/Judge.swift) |
 | Bulbul v4 Flash | Speaks questions and results | [`Voice/Bulbul.swift`](mac/Sources/Unstuck/Voice/Bulbul.swift) |
-| Sarvam Managed Agents | "Research this": a web search agent, in builds from this code | [`Brain/Research.swift`](mac/Sources/Unstuck/Brain/Research.swift) |
+| Sarvam Managed Agents | "Research this": a web search agent | [`Brain/Research.swift`](mac/Sources/Unstuck/Brain/Research.swift) |
 | Sarvam Dictate | "Take this down": types what you say, tidied, in your own language | [`Voice/Dictate.swift`](mac/Sources/Unstuck/Voice/Dictate.swift) |
 | Mayura v1 | Translates the English reply before it is spoken in another language | [`Voice/Language.swift`](mac/Sources/Unstuck/Voice/Language.swift) |
 | Document AI | Reads a bill or letter: who sent it, what to do and by when | [`Computer/Documents.swift`](mac/Sources/Unstuck/Computer/Documents.swift) |
@@ -165,7 +163,7 @@ The other providers are covered by unit tests only. None has been run for real y
 You need:
 
 - For the Mac version: macOS 15 or later on Apple silicon
-- A [Sarvam API key](https://dashboard.sarvam.ai). A build from this code also works with another provider instead, listed above
+- A [Sarvam API key](https://dashboard.sarvam.ai). The app also works with another provider instead, listed above
 
 ### Download
 

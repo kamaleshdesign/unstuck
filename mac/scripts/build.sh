@@ -20,7 +20,10 @@ cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp resolve/bridge.py "$APP/Contents/Resources/bridge.py"
 command -v node >/dev/null && node scripts/plugin.mjs 2>/dev/null
 # Only after scripts/tinyasr.sh.
-[ -d vendor/tinyasr/models ] && cp -R vendor/tinyasr/models "$APP/Contents/Resources/tinyasr"
+if [ -d vendor/tinyasr/models ]; then
+  cp -R vendor/tinyasr/models "$APP/Contents/Resources/tinyasr"
+  echo "TinyASR (https://github.com/dkaraush/tinyasr), Apache 2.0, see LICENSE. Its model was trained on the YODAS dataset, CC BY 3.0." > "$APP/Contents/Resources/tinyasr/NOTICE"
+fi
 mkdir -p "$APP/Contents/Resources/figma-plugin"
 cp figma-plugin/manifest.json figma-plugin/code.js figma-plugin/ui.html "$APP/Contents/Resources/figma-plugin/"
 

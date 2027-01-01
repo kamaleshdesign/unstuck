@@ -210,3 +210,7 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - Asked about first unless the words say close or quit and name the app. An app with unsaved work stays open and Unstuck says so
 - Ran: `--try "close Calculator"` closed Calculator. The user tried closing by voice and said it works (which apps was not said). Not confirmed: Notes, "close all", an app that asks to save, DaVinci Resolve
 
+## Shipped as 0.4.0 (2 Jan)
+- DMG made, installed from it on this Mac over the old app: signature verifies, `--wake` heard the phrase, `--try "close Calculator"` closed it
+- Not tried: a download on another Mac, the first run with no permissions given
+

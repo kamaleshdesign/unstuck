@@ -47,7 +47,7 @@ final class TinySpotter: @unchecked Sendable {
       if session == nil {
         var error = [CChar](repeating: 0, count: 512)
         session = tinyasr_session_new(models, "en", nil, 0, 0, &error, error.count)
-        tinyasr_session_set_context(session, "Unstuck", nil, nil, 6)
+        tinyasr_session_set_context(session, "Unstuck", nil, nil, 3)
         // A word at the very start of a session is missed, so it begins with a second of quiet.
         let quiet = [Float](repeating: 0, count: 16_000)
         _ = tinyasr_session_push(session, quiet, quiet.count)
@@ -57,7 +57,7 @@ final class TinySpotter: @unchecked Sendable {
       let words = TinySpotter.words(String(cString: reply))
       // Only the last few words matter, so a day of talk does not pile up.
       recent = Array((recent + words.final).suffix(12))
-      if WakePhrase.after((recent + words.open).joined(separator: " ")) != nil {
+      if WakePhrase.wakes((recent + words.open).joined(separator: " ")) {
         start()
         heard()
       }

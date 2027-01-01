@@ -17,3 +17,12 @@ import Testing
     #expect(WakePhrase.after(other) == nil, "\(other)")
   }
 }
+
+@Test func theBareNameWakesOnlyWhenNothingFollowsIt() {
+  for called in ["Unstuck", "Unstuck!", "so that is done. Unstuck", "Hey Unstuck open chess", "Okay, Unstuck. Stop."] {
+    #expect(WakePhrase.wakes(called), "\(called)")
+  }
+  for talk in ["Unstuck the boxes before lunch", "I feel unstuck today", "we got it unstuck"] {
+    #expect(!WakePhrase.wakes(talk), "\(talk)")
+  }
+}

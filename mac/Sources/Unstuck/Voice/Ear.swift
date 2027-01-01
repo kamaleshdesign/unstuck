@@ -134,7 +134,7 @@ final class Ear {
 
   private func heard(_ text: String?, ended: Bool, failure: String?, from: Int) {
     guard from == session else { return }
-    if let text, WakePhrase.after(text) != nil {
+    if let text, WakePhrase.wakes(text) {
       log.notice("woken by the Mac's recognizer")
       failures = 0
       drop()

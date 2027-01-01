@@ -66,6 +66,7 @@ enum Check {
     print("Recognizer: \(recognizer.locale.identifier)")
     print("Heard: \(text)")
     print("After the wake phrase: \(WakePhrase.after(text) ?? "(phrase not found)")")
+    print("The Mac wakes: \(WakePhrase.wakes(text))")
     // The other ears hear the file as the microphone would give it, 100 ms at a time, then silence.
     if let spotter = TinySpotter(folder: TinySpotter.bundled) {
       let pcm = Data(wav[(at.upperBound + 4)...]) + Data(count: 64_000)

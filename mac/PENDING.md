@@ -194,3 +194,8 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - **False wakes: 6 of 25 other sentences**, mostly ones starting "Un..." or "In...", such as "Understand what I am saying". A false wake sends what follows to Sarvam
 - The safer setting, measured on the same clips in a harness and not in the app: strength 3, and the name alone only when nothing follows it in what was written: 15 of 18, 9 of 11, no false wake in 25
 
+### Chosen: the safer setting
+- Strength 3; the name alone wakes only when nothing follows it yet. "Hey Unstuck" wakes as before
+- All clips through `--wake` in the app: "Unstuck" alone 15 of 18 (not the French, Japanese and Korean voices), full sentences 9 of 11, no false wake in 25
+- Not tried: the user's voice with this setting, false wakes over hours
+

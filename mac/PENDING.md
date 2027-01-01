@@ -170,5 +170,5 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - `--try "Show me where the multiply button is in Calculator"` opened it and drew the ring around Multiply: control at 719,296 48x48, ring window 8 points around it
 - When the words ask to be shown, press, type and scroll are not offered at all
 - By voice on 1 Jan, talk keys held: the log shows it heard the sentence, opened Calculator and pointed at Multiply. An earlier one second press heard nothing
-- Not confirmed: the ring seen by eye. Not tried: a menu item, a text field, an Electron app, two screens
+- The user saw the ring around Multiply. Not tried: a menu item, a text field, an Electron app, two screens
 - One of two runs first asked "What do you need help with?" before going on

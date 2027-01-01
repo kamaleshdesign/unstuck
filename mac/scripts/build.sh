@@ -19,6 +19,8 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp resolve/bridge.py "$APP/Contents/Resources/bridge.py"
 command -v node >/dev/null && node scripts/plugin.mjs 2>/dev/null
+# Only after scripts/tinyasr.sh.
+[ -d vendor/tinyasr/models ] && cp -R vendor/tinyasr/models "$APP/Contents/Resources/tinyasr"
 mkdir -p "$APP/Contents/Resources/figma-plugin"
 cp figma-plugin/manifest.json figma-plugin/code.js figma-plugin/ui.html "$APP/Contents/Resources/figma-plugin/"
 

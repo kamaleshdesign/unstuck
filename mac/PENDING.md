@@ -149,3 +149,11 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - Still wrong: empty cards and a stretched ellipse on the poster, and the first `design` call of a task can fail before the second works
 - The Gujarati poster clip was skipped; Gujarati uses the Calculator clip
 - After a rebuild the Keychain asks for the password again. Type nothing from a script until it is allowed
+
+## TinyASR beside the Mac's recognizer for "Hey Unstuck" (branch tinyasr-wake, 1 Jan 2027, not merged)
+- `brew install rust`, then `mac/scripts/tinyasr.sh`, then build. Without that the app builds and hears as before
+- Either listener wakes the app. Apache 2.0 code and models, trained on YODAS (CC BY 3.0): credit both if shipped
+- Generated voices through `--wake`: "Hey Unstuck" in 5 voices, TinyASR 5 of 5, the Mac's recognizer 2 of 5. No false wake on 5 other sentences
+- Not tried: a real voice, the live microphone, false wakes over hours, CPU and battery while waiting
+- English model only, about 40 MB in the app
+

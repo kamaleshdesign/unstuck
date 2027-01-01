@@ -28,6 +28,7 @@ enum Score {
                 made("design", "makes a new design from the person's words. flag true when it is one more option beside an earlier one."),
                 Reminders.tool(announce: { _ in }),
                 Reminders.eventTool(save: { _, _, _ in }, announce: { _ in }),
+                Research.tool(find: { _ in "" }, save: { _ in "" }),
                 Places.website(said: { task }, open: { _ in }), Places.file(files: { [] }, open: { _ in }),
                 Documents.tool(files: [], read: { _ in Documents.Letter() }, ask: { _ in "no" }, remind: { _, _ in }),
                 Dictate.tool(hasPlace: { false }, question: { nil }, listen: { Data() }, clip: { _ in throw CancellationError() }, write: { _ in }, announce: { _ in })]

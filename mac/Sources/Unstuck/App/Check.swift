@@ -139,6 +139,29 @@ enum Check {
   }
 
   /// `Unstuck --read file.pdf` sends the file to Document AI and prints what it found. It costs ₹1 a page.
+  /// One real, paid question. Prints what each call sent back, by its field names, and the answer.
+  static func research(_ question: String) async -> Bool {
+    guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
+    do {
+      let start = Date()
+      let words = try await Research.answer(question, agent: UserDefaults.standard.string(forKey: Research.agentKey), key: key,
+                                            save: { UserDefaults.standard.set($0, forKey: Research.agentKey) },
+                                            send: { request in
+        let reply = try await Research.send(request)
+        let note = (reply["status"] as? String).map { " \($0)" } ?? ""
+        print("\(request.httpMethod ?? "") \(request.url?.path().split(separator: "/").last ?? ""): \(reply.keys.sorted().joined(separator: ", "))\(note)")
+        if let usage = reply["usage"] { print("Usage: \(usage)") }
+        return reply
+      })
+      print(words)
+      print(String(format: "Took %.1f s", Date().timeIntervalSince(start)))
+      return true
+    } catch {
+      print(error.localizedDescription)
+      return false
+    }
+  }
+
   static func read(_ path: String) async -> Bool {
     guard let key = Keychain.readKey(.sarvam) else { print("No Sarvam key is saved."); return false }
     let url = URL(fileURLWithPath: path)
@@ -241,7 +264,8 @@ enum Check {
         // Nothing is saved to Reminders or the calendar from here.
         let errands = [Reminders.tool(save: { print("Would remind: \($0), \($1)") }, announce: { print("Says: \($0)") }),
                        Reminders.eventTool(save: { print("Would add: \($0), \($1), \($2) min") }, announce: { print("Says: \($0)") }),
-                       Places.website(said: { goal }), Places.file()]
+                       Places.website(said: { goal }), Places.file(),
+                       Research.tool(find: { _ in throw Sarvam.Failure("Not run from --try.") })]
         return ([AppTools.open(apps, goal: goal) { _ in }, paper, booth] + errands + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in

@@ -255,7 +255,7 @@ struct Agent {
         do {
           told = try await tool.run(action.value, action.flag)
           log.append("Did: \(label). \(told)")
-          if ["take_dictation", "set_reminder", "add_event", "read_document", "dub_video", "talk_it_through"].contains(action.tool) { once.insert(onceKey) }
+          if ["take_dictation", "set_reminder", "add_event", "read_document", "dub_video", "talk_it_through", "research"].contains(action.tool) { once.insert(onceKey) }
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
           // Another place to type: after a press, a new file or another app.
           if action.tool == "press" || (action.tool == "open_app" && (action.flag == true || action.value != front)) { typed = [] }
@@ -286,7 +286,7 @@ struct Agent {
       // Asked only to open it. The model liked to go on and offer to send it away.
       if move.actions.last?.tool == "open_file", Agent.onlyOpensAFile(goal) { return Result(finished: true, reply: told) }
       // What the document says is the answer.
-      if ["read_document", "dub_video"].contains(move.actions.last?.tool ?? ""), !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
+      if ["read_document", "dub_video", "research"].contains(move.actions.last?.tool ?? ""), !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
       // "Talk it through with me and then ..." is still one talk; what follows is its step.
       if move.actions.last?.tool == "talk_it_through" { return Result(finished: true, reply: told) }
       // Read once, for the reply and for anything still to be done with it.

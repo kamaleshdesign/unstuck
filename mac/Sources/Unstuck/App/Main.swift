@@ -11,7 +11,7 @@ final class Unstuck: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   static func main() {
     let arguments = CommandLine.arguments
-    for (flag, check) in [("--check", Check.run), ("--ask", Check.ask), ("--task", Check.task), ("--design", Check.design), ("--wake", Check.wake), ("--mac-voice", Check.macVoice), ("--look", Check.look), ("--try", Check.attempt), ("--prism", Check.prism), ("--dictate", Check.dictate), ("--read", Check.read), ("--dub", Check.dub), ("--talk", Check.talk), ("--score", Score.run)] {
+    for (flag, check) in [("--check", Check.run), ("--ask", Check.ask), ("--task", Check.task), ("--design", Check.design), ("--wake", Check.wake), ("--mac-voice", Check.macVoice), ("--look", Check.look), ("--try", Check.attempt), ("--prism", Check.prism), ("--dictate", Check.dictate), ("--read", Check.read), ("--dub", Check.dub), ("--talk", Check.talk), ("--research", Check.research), ("--score", Score.run)] {
       if let at = arguments.firstIndex(of: flag), at + 1 < arguments.count {
         let value = arguments[at + 1]
         Task { exit(await check(value) ? 0 : 1) }

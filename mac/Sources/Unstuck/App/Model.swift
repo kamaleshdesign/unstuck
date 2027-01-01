@@ -613,6 +613,13 @@ final class Model: AgentUI {
         let announce: @MainActor @Sendable (String) async throws -> Void = { [weak self] in try await self?.say($0) }
         var errands = [Reminders.tool(announce: announce), Reminders.eventTool(announce: announce),
                        Places.website(said: { self?.said ?? text }), Places.file()]
+        if prism {
+          errands.append(Research.tool(find: { question in
+            self?.status("Researching. This takes a little while.")
+            return try await Research.answer(question, agent: UserDefaults.standard.string(forKey: Research.agentKey), key: ai.key,
+                                             save: { UserDefaults.standard.set($0, forKey: Research.agentKey) })
+          }))
+        }
         if prism, aboutPaper {
           errands.append(Documents.tool(
             files: papers,
@@ -662,7 +669,7 @@ final class Model: AgentUI {
         self?.status("Thinking about the next step")
         // What went wrong, or what was pressed, so a failed task can be traced. Never the words typed.
         // These carry the person's own words, so they are not logged.
-        let unlogged = ["type", "read_document", "set_reminder", "add_event", "dub_video", "open_website", "open_file"]
+        let unlogged = ["type", "read_document", "set_reminder", "add_event", "dub_video", "open_website", "open_file", "research"]
           .flatMap { ["Did: \($0)", "Failed: \($0)"] } + ["The person said no", "You asked", "The person answered"]
         if let last = done.last, !unlogged.contains(where: last.hasPrefix) {
           log.notice("so far: \(last, privacy: .public)")

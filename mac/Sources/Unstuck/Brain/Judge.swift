@@ -24,10 +24,10 @@ enum Judge {
 
   /// The tools each kind of task needs, besides opening an app. Kinds with no tool yet are not listed.
   private static let groups: [String: Set<String>] = [
-    "apps": ["look", "press", "type", "scroll", "open_website", "open_file"],
+    "apps": ["look", "press", "type", "scroll", "open_website", "open_file", "research"],
     "video": ["import_video", "cut_silences", "make_vertical", "add_captions", "export", "dub_video"],
     "dictation": ["take_dictation", "look"],
-    "document": ["read_document", "open_file"],
+    "document": ["read_document", "open_file", "research"],
     "reminder": ["set_reminder", "add_event"],
     "design": ["connect_figma", "design", "change_design"],
   ]

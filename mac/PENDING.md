@@ -181,3 +181,8 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - English model only, about 40 MB in the app
 
 - The user's own voice, live microphone, 1 Jan: said 7 times, woke 7 times (20:24 to 20:26), TinyASR first every time. The app used about 8% CPU and 177 MB while waiting (one reading). Still not tried: false wakes over hours, battery, a noisy room
+
+## Calling in Tamil (1 Jan)
+- A second listener uses the Tamil model (ta-te-kn-ml.tzf, 43 MB) and trusts only Tamil writing: அன்ஸ்டக் after ஹே, ஏய், ஹலோ, ஹாய் or வணக்கம், or at the very start
+- Generated voices through `--wake`: 6 Tamil and Hindi phrases, 4 woke (before: 2). The two "ஏய் அன்ஸ்டக்" still miss. 5 English phrases, 5 woke. 6 other sentences, no false wake
+- Not tried: the user's Tamil voice. Telugu, Kannada, Malayalam, Bengali and other scripts have no listener of their own

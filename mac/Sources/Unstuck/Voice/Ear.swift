@@ -53,8 +53,8 @@ final class Ear {
   private let microphone = Microphone()
   private let feed = Feed()
   private var recognizer: SFSpeechRecognizer?
-  /// Nil unless tinyasr was built in.
-  private lazy var spotter = TinySpotter(folder: TinySpotter.bundled)
+  /// Empty unless tinyasr was built in.
+  private lazy var spotters = TinySpotter.all()
   private var task: SFSpeechRecognitionTask?
   private var renew: Task<Void, Never>?
   private var open = false
@@ -69,9 +69,9 @@ final class Ear {
       guard recognizer != nil else { return onProblem("This Mac cannot recognize speech on its own, so \"Hey Unstuck\" is off.") }
       open = true
       let feed = feed
-      let spotter = spotter
+      let spotters = spotters
       let heard: @Sendable () -> Void = { [weak self] in Task { @MainActor in self?.spotted() } }
-      microphone.start(onAudio: { if feed.take($0, $1) { spotter?.push($0, heard: heard) } }, onFailure: { [weak self] in
+      microphone.start(onAudio: { if feed.take($0, $1) { for spotter in spotters { spotter.push($0, heard: heard) } } }, onFailure: { [weak self] in
         Task { @MainActor in
           self?.close()
           self?.onProblem("I could not open the microphone.")
@@ -85,13 +85,13 @@ final class Ear {
   func forward(to sink: @escaping @Sendable (Data, Float) -> Void, replay: Bool) {
     wait() // The microphone must be open.
     drop()
-    spotter?.reset()
+    spotters.forEach { $0.reset() }
     feed.forward(to: sink, replay: replay)
   }
 
   func close() {
     drop()
-    spotter?.reset()
+    spotters.forEach { $0.reset() }
     feed.clear()
     if open { microphone.close() }
     open = false

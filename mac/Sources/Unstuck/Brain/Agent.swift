@@ -56,6 +56,13 @@ struct Agent {
       && !goal.contains(",")
   }
 
+  /// "Open my resume", with nothing to be read or done to it.
+  nonisolated static func onlyOpensAFile(_ goal: String) -> Bool {
+    let words = goal.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    let verb = words.first { !["please", "hey", "can", "you"].contains($0) }
+    return (verb == "open" || verb == "launch") && !hasSecondPart(goal) && !words.contains { ["and", "then", "read", "tell"].contains($0) }
+  }
+
   nonisolated static func finishesAPiece(_ actions: [Action]) -> Bool {
     actions.last?.tool == "type" && actions.last?.value?.contains("\n") == true
   }
@@ -185,8 +192,8 @@ struct Agent {
         }
         var action = action
         // No day was said, so the model made one up. The person says when.
-        if action.tool == "set_reminder", !Reminders.saidWhen(([goal] + log.filter { $0.hasPrefix("The person answered:") }).joined(separator: " ")) {
-          action = Action(tool: "ask", value: "Which day and time should I remind you?")
+        if ["set_reminder", "add_event"].contains(action.tool), !Reminders.saidWhen(([goal] + log.filter { $0.hasPrefix("The person answered:") }).joined(separator: " ")) {
+          action = Action(tool: "ask", value: action.tool == "add_event" ? "Which day and time is it?" : "Which day and time should I remind you?")
         }
         if action.tool == "ask" {
           // A question with no words is not worth bothering the person with.
@@ -248,7 +255,7 @@ struct Agent {
         do {
           told = try await tool.run(action.value, action.flag)
           log.append("Did: \(label). \(told)")
-          if ["take_dictation", "set_reminder", "read_document", "dub_video", "talk_it_through"].contains(action.tool) { once.insert(onceKey) }
+          if ["take_dictation", "set_reminder", "add_event", "read_document", "dub_video", "talk_it_through"].contains(action.tool) { once.insert(onceKey) }
           if action.tool == "open_app", let app = action.value { opened.insert(app) }
           // Another place to type: after a press, a new file or another app.
           if action.tool == "press" || (action.tool == "open_app" && (action.flag == true || action.value != front)) { typed = [] }
@@ -276,6 +283,8 @@ struct Agent {
       if move.actions.last?.tool == "take_dictation", !Agent.hasSecondPart(goal) {
         return Result(finished: true, reply: "Done. It is written on the screen.")
       }
+      // Asked only to open it. The model liked to go on and offer to send it away.
+      if move.actions.last?.tool == "open_file", Agent.onlyOpensAFile(goal) { return Result(finished: true, reply: told) }
       // What the document says is the answer.
       if ["read_document", "dub_video"].contains(move.actions.last?.tool ?? ""), !Agent.hasSecondPart(goal) { return Result(finished: true, reply: told) }
       // "Talk it through with me and then ..." is still one talk; what follows is its step.

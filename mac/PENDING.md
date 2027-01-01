@@ -32,7 +32,6 @@ Saved on 26 Dec. Building ends 12 AM IST on 30 Dec.
 - `--read` got who, amount, last date and what to do from a made-up bill
 - --try with the demo sentence chose read_document and asked "Send electricity-bill-SAMPLE.pdf to Sarvam to read it?"
 - Not tried: the yes, the reminder offer, saving a reminder, the Reminders and folder permissions, a photo, a Tamil or Hindi letter
-- Calendar events are not built
 
 ## Dubbing (built 28 Dec, not yet said by voice, so not in the README)
 - `--dub` dubbed a 5 second made-up clip into Hindi: preset voice, about ₹4, 60 seconds
@@ -73,8 +72,6 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 7. Social posts are done (27 Dec). Left: the feedback form and the link on Discord
 
 ## Not built
-- Calendar events
-- Opening files and websites
 - Buttons on web pages
 
 ## Works
@@ -149,3 +146,9 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 - Still wrong: empty cards and a stretched ellipse on the poster, and the first `design` call of a task can fail before the second works
 - The Gujarati poster clip was skipped; Gujarati uses the Calculator clip
 - After a rebuild the Keychain asks for the password again. Type nothing from a script until it is allowed
+
+## Opening websites and files, calendar events (built 1 Jan 2027, branch unfinished-features)
+- `--try` with typed sentences: youtube.com opened in the browser; a file in Downloads opened by its words; "lunch with Ravi tomorrow at 1 PM" reached add_event with the right day and time
+- Only https, and an address or search the person did not say is asked about first (unit test only). Programs and scripts are never opened
+- Not tried: saving a real event and the Calendar permission, a web search, the yes question on screen, any of it by voice
+

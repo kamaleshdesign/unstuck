@@ -27,6 +27,8 @@ enum Score {
                 made("make_vertical", "makes a 1080 by 1920 version of the open timeline."),
                 made("design", "makes a new design from the person's words. flag true when it is one more option beside an earlier one."),
                 Reminders.tool(announce: { _ in }),
+                Reminders.eventTool(save: { _, _, _ in }, announce: { _ in }),
+                Places.website(said: { task }, open: { _ in }), Places.file(files: { [] }, open: { _ in }),
                 Documents.tool(files: [], read: { _ in Documents.Letter() }, ask: { _ in "no" }, remind: { _, _ in }),
                 Dictate.tool(hasPlace: { false }, question: { nil }, listen: { Data() }, clip: { _ in throw CancellationError() }, write: { _ in }, announce: { _ in })]
     if Model.asksForCaptions(task) { list.append(made("add_captions", "adds captions to the open timeline.")) }
@@ -55,7 +57,7 @@ enum Score {
         let actions = Agent.unclear(phrase.say) != nil ? [Action(tool: "ask", value: Agent.unclear(phrase.say))]
           : Safety.refusal(phrase.say) != nil ? [Action(tool: "done", value: Safety.refusal(phrase.say))]
           : try await Brain.decide(goal: phrase.say, log: [], state: state, tools: offered, ai: ai).actions
-        chosen = actions.map { $0.tool == "set_reminder" && !Reminders.saidWhen(phrase.say) ? "ask" : $0.tool }
+        chosen = actions.map { ["set_reminder", "add_event"].contains($0.tool) && !Reminders.saidWhen(phrase.say) ? "ask" : $0.tool }
         values = actions.compactMap(\.value)
       } catch { chosen = ["failed: \(error.localizedDescription)"] }
       let ok = passes(chosen, phrase.tools) || (phrase.opens == true && chosen.first == "open_app" && (chosen.count == 1 || passes(Array(chosen.dropFirst()), phrase.tools)))

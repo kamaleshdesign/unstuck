@@ -18,22 +18,22 @@ enum Documents {
                       "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
 
   /// Where a letter or bill is likely to be.
-  static func files() -> [URL] {
+  static func files(_ kinds: Set<String> = Set(types.keys)) -> [URL] {
     let found = ["Downloads", "Desktop", "Documents"].flatMap { folder -> [URL] in
       let url = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(folder)
       return (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.contentModificationDateKey], options: .skipsHiddenFiles)) ?? []
     }
     func date(_ url: URL) -> Date { (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast }
-    return found.filter { types[$0.pathExtension.lowercased()] != nil }.map { ($0, date($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
+    return found.filter { kinds.contains($0.pathExtension.lowercased()) }.map { ($0, date($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
   }
 
   /// The file whose name holds most of the words said. `files` come newest first, and the newest of equals wins.
   /// Words that name nothing never pick a file: it would leave the Mac.
-  static func find(_ words: String?, in files: [URL]) -> URL? {
-    let empty: Set = ["the", "this", "that", "my", "a", "an", "of", "to", "for", "file", "document", "pdf", "read", "me", "latest", "new"]
+  static func find(_ words: String?, in files: [URL], types kinds: Set<String> = Set(types.keys)) -> URL? {
+    let empty: Set = ["the", "this", "that", "my", "a", "an", "of", "to", "for", "file", "document", "pdf", "read", "me", "latest", "new", "open"]
     let said = (words ?? "").lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init).filter { !empty.contains($0) }
     var best: (url: URL, count: Int)?
-    for url in files where types[url.pathExtension.lowercased()] != nil {
+    for url in files where kinds.contains(url.pathExtension.lowercased()) {
       let name = url.deletingPathExtension().lastPathComponent.lowercased()
       let count = said.filter { name.contains($0) }.count
       if count > (best?.count ?? 0) { best = (url, count) }

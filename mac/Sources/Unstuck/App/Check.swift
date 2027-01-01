@@ -235,7 +235,11 @@ enum Check {
                                    ask: { _ in "no" }, remind: { _, _ in })
         let booth = Dub.tool(files: { Dub.file(for: Dub.spoken($0, in: goal)) }, dub: { _, _ in throw Sarvam.Failure("Not sent from --try.") })
         if Dub.isAll(goal) { return ([booth], "") }
-        return ([AppTools.open(apps, goal: goal) { _ in }, paper, booth] + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
+        // Nothing is saved to Reminders or the calendar from here.
+        let errands = [Reminders.tool(save: { print("Would remind: \($0), \($1)") }, announce: { print("Says: \($0)") }),
+                       Reminders.eventTool(save: { print("Would add: \($0), \($1), \($2) min") }, announce: { print("Says: \($0)") }),
+                       Places.website(said: { goal }), Places.file()]
+        return ([AppTools.open(apps, goal: goal) { _ in }, paper, booth] + errands + dictation + screen.tools, screen.state + "\nAPPS:\n" + apps.keys.joined(separator: "\n"))
       },
       decide: { goal, done, state, tools in
         print("So far: \(done.suffix(6))")

@@ -62,4 +62,47 @@ enum Reminders {
     reminder.addAlarm(EKAlarm(absoluteDate: date))
     try store.save(reminder, commit: true)
   }
+
+  /// "Lunch with Ravi | 2027-01-02 13:00 | 60". An hour when no length was said, a day at most.
+  static func readEvent(_ value: String?, now: Date) -> (title: String, date: Date, minutes: Int)? {
+    var parts = (value ?? "").split(separator: "|", omittingEmptySubsequences: false).map { $0.trimmingCharacters(in: .whitespaces) }
+    var minutes = 60
+    if parts.count == 3 {
+      guard let said = Int(parts.removeLast()), (1...1440).contains(said) else { return nil }
+      minutes = said
+    }
+    return read(parts.joined(separator: "|"), now: now).map { ($0.title, $0.date, minutes) }
+  }
+
+  /// Nobody is invited, so nothing is sent to anyone.
+  @MainActor static func eventTool(
+    now: @escaping @MainActor @Sendable () -> Date = { Date() },
+    save: @escaping @MainActor @Sendable (String, Date, Int) async throws -> Void = { try await saveEvent($0, at: $1, minutes: $2) },
+    announce: @escaping @MainActor @Sendable (String) async throws -> Void
+  ) -> Tool {
+    Tool(
+      name: "add_event",
+      help: "puts a meeting or event in the calendar. value is the title, a vertical bar, the day and time as YYYY-MM-DD HH:MM worked out from NOW, and if a length was said, a bar and the minutes, such as Lunch with Ravi | 2027-01-02 13:00 | 60. When no day was said, ask for it first. It needs no app: open nothing.",
+      run: { value, _ in
+        guard let made = readEvent(value, now: now()) else { throw Sarvam.Failure("I need a title, and a day and time still to come.") }
+        let when = spoken(made.date, now: now())
+        try await announce("Calendar: \(made.title). \(when), \(made.minutes) minutes.")
+        try await save(made.title, made.date, made.minutes)
+        return "Added it to your calendar for \(when)."
+      })
+  }
+
+  @MainActor static func saveEvent(_ title: String, at date: Date, minutes: Int) async throws {
+    let store = EKEventStore()
+    guard try await store.requestFullAccessToEvents() else {
+      throw Sarvam.Failure("Allow Calendars for Unstuck in System Settings, Privacy and Security.")
+    }
+    let event = EKEvent(eventStore: store)
+    event.title = title
+    event.startDate = date
+    event.endDate = date.addingTimeInterval(Double(minutes) * 60)
+    guard let calendar = store.defaultCalendarForNewEvents else { throw Sarvam.Failure("The Calendar app has no calendar to put it in.") }
+    event.calendar = calendar
+    try store.save(event, span: .thisEvent)
+  }
 }

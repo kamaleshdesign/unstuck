@@ -14,3 +14,4 @@ mac/dist
 
 # Stray build output
 .build
+mac/vendor

@@ -611,7 +611,8 @@ final class Model: AgentUI {
           write: { try await controls.put($0) },
           announce: { [weak self] in try await self?.say($0) })] : []
         let announce: @MainActor @Sendable (String) async throws -> Void = { [weak self] in try await self?.say($0) }
-        var errands = [Reminders.tool(announce: announce)]
+        var errands = [Reminders.tool(announce: announce), Reminders.eventTool(announce: announce),
+                       Places.website(said: { self?.said ?? text }), Places.file()]
         if prism, aboutPaper {
           errands.append(Documents.tool(
             files: papers,
@@ -660,7 +661,10 @@ final class Model: AgentUI {
       decide: { [weak self] goal, done, state, tools in
         self?.status("Thinking about the next step")
         // What went wrong, or what was pressed, so a failed task can be traced. Never the words typed.
-        if let last = done.last, !last.hasPrefix("Failed: type"), !last.hasPrefix("Did: type"), !last.hasPrefix("Did: read_document"), !last.hasPrefix("Did: set_reminder"), !last.hasPrefix("Failed: set_reminder"), !last.hasPrefix("Failed: read_document"), !last.hasPrefix("Did: dub_video"), !last.hasPrefix("Failed: dub_video"), !last.hasPrefix("You asked"), !last.hasPrefix("The person answered") {
+        // These carry the person's own words, so they are not logged.
+        let unlogged = ["type", "read_document", "set_reminder", "add_event", "dub_video", "open_website", "open_file"]
+          .flatMap { ["Did: \($0)", "Failed: \($0)"] } + ["The person said no", "You asked", "The person answered"]
+        if let last = done.last, !unlogged.contains(where: last.hasPrefix) {
           log.notice("so far: \(last, privacy: .public)")
         }
         let asked = ContinuousClock.now

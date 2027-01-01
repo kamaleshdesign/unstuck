@@ -182,7 +182,8 @@ Built, DMG made and checked, pushed to GitHub. Not tried: installing the downloa
 
 - The user's own voice, live microphone, 1 Jan: said 7 times, woke 7 times (20:24 to 20:26), TinyASR first every time. The app used about 8% CPU and 177 MB while waiting (one reading). Still not tried: false wakes over hours, battery, a noisy room
 
-## Calling in Tamil (1 Jan)
-- A second listener uses the Tamil model (ta-te-kn-ml.tzf, 43 MB) and trusts only Tamil writing: அன்ஸ்டக் after ஹே, ஏய், ஹலோ, ஹாய் or வணக்கம், or at the very start
-- Generated voices through `--wake`: 6 Tamil and Hindi phrases, 4 woke (before: 2). The two "ஏய் அன்ஸ்டக்" still miss. 5 English phrases, 5 woke. 6 other sentences, no false wake
-- Not tried: the user's Tamil voice. Telugu, Kannada, Malayalam, Bengali and other scripts have no listener of their own
+## "Unstuck" by itself, for any language (1 Jan)
+- The name alone wakes it at the start of a sentence; "Hey Unstuck" still does. TinyASR's hint is "Unstuck" at strength 5
+- A second, Tamil listener was tried and removed: it added one phrase and took waiting CPU from about 8% to 30%
+- Generated voices through `--wake`: "Unstuck" alone woke 10 of 18 (English UK, Tamil, Telugu, Kannada, Hindi, Bengali, Russian, Arabic, Spanish, Portuguese voices; not US English, French, German, Italian, Japanese, Chinese, Korean). 5 English and 6 Tamil or Hindi sentences all woke. One false wake in 9 other sentences: "Unstack the boxes"
+- Not tried: the user's voice with the name alone, false wakes over hours

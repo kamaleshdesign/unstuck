@@ -13,11 +13,11 @@ enum WakePhrase {
     let words = text.split(whereSeparator: \.isWhitespace).map(String.init)
     let plain = words.map { $0.lowercased().filter(\.isLetter) }
     var found: Int?
-    // As the Tamil model writes it: அன்ஸ்டக் or அன்ஸ்டர்.
-    let tamil = words.map { $0.unicodeScalars.filter { (0x0B80...0x0BFF).contains($0.value) }.map(String.init).joined() }
-    let isName = { (word: String) in word.hasPrefix("அன்ஸ்ட") }
-    if tamil.first.map(isName) == true { found = 1 }
-    for i in tamil.indices.dropFirst() where isName(tamil[i]) && ["ஹே", "ஏய்", "ஹலோ", "ஹாய்", "வணக்கம்"].contains(tamil[i - 1]) { found = i + 1 }
+    // The name by itself, in any language, but only where a sentence starts: "I feel unstuck" is not a call.
+    for i in words.indices where i == 0 || words[i - 1].last.map({ ".?!।".contains($0) }) == true {
+      let name = words[i].unicodeScalars.filter { !CharacterSet.punctuationCharacters.contains($0) }.map(String.init).joined().lowercased()
+      if ["unstuck", "anstak"].contains(name) { found = i + 1 }
+    }
     for i in plain.indices where greetings.contains(plain[i]) {
       for name in names where plain.dropFirst(i + 1).starts(with: name) { found = i + 1 + name.count }
     }

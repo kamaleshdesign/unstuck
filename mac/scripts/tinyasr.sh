@@ -19,7 +19,7 @@ cp "$SRC/target/release/libtinyasr.a" "$OUT/"
 cp "$SRC/include/tinyasr.h" "$OUT/include/"
 cp "$SRC/LICENSE" "$OUT/models/LICENSE"
 printf 'module CTinyASR {\n  header "tinyasr.h"\n  export *\n}\n' > "$OUT/include/module.modulemap"
-for f in en-ru-uk.tzf ta-te-kn-ml.tzf silero_vad.onnx; do
+for f in en-ru-uk.tzf silero_vad.onnx; do
   [ -f "$OUT/models/$f" ] || { curl -fsSL -o "$OUT/models/$f.gz" "$MODELS/$f.gz" && gunzip -f "$OUT/models/$f.gz"; }
 done
 echo "tinyasr is ready. Run scripts/build.sh."
